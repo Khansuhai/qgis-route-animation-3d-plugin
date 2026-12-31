@@ -52,7 +52,7 @@ class View3D(QObject):
         self.model = None
         self.home = np.zeros(3)
         self._busy = False
-        self._look = None
+        self._look = self._light = None
         self._track = self._settings = None
         self._relink = QTimer(self)
         self._relink.setSingleShot(True)
@@ -97,7 +97,8 @@ class View3D(QObject):
         return False
 
     def _stop_terrain(self):
-        """QGIS 3.44 crashes when a 3D view goes away while its terrain is still loading."""
+        """QGIS crashes when a 3D view goes away, or gets another extent or terrain, while
+        its terrain is still loading. Without terrain it waits for that to end."""
         if self.canvas is not None and not sip.isdeleted(self.canvas):
             self._relink.stop()
             self.canvas.mapSettings().setTerrainRenderingEnabled(False)
@@ -114,7 +115,15 @@ class View3D(QObject):
             self._busy = True
             self.canvas.mapSettings().setLayers([])
             self._busy = False
-        self.close()
+            self._stop_terrain()
+        self._gone()
+        # Closing the window saves it in the project, which crashes while another one opens.
+        QTimer.singleShot(0, self._forget)
+
+    def forget_saved(self):
+        """QGIS opens the window of a saved project again, but without anything of ours."""
+        if old3d.LIVE_3D:
+            QTimer.singleShot(0, lambda: None if self.is_open else self._forget())
 
     def _forget(self):
         """Drop the view that QGIS keeps in the project, or the next one gets another name."""
@@ -150,7 +159,9 @@ class View3D(QObject):
         self.model, self._track, self._settings = model, track, settings
         extent = scene.route_extent(track, self.projection)
         if not _same_extent(extent, map_settings.extent()):
+            self._stop_terrain()
             map_settings.setExtent(extent)
+            self._look = None  # brings the terrain back
         self.set_look(settings, flight.sun(track.at(0)[0]))
         self.home = np.array([extent.center().x(), extent.center().y(), 0.0])
         items = []
@@ -184,14 +195,15 @@ class View3D(QObject):
         geometries = []
         for material, triangles in part.triangles.items():
             points = np.concatenate([triangles + self.home, _far_corners(extent)])
-            geometries.append((material, scene.triangles_geometry(points)))
+            geometries.append((material, scene.triangles_geometry(points, self.projection.up)))
         scene.replace_features(layer, geometries)
         layer.setRenderer3D(scene.mesh_renderer(layer, self.model, settings["color"]))
         return layer
 
     def _line_layer(self, points, name, color, width, bits=()):
         layer = scene.memory_layer("LineStringZ", self.projection.crs, "route-animation-" + name)
-        scene.replace_features(layer, [(0, scene.line_geometry(p)) for p in (points, *bits)])
+        lines = [scene.line_geometry(p, self.projection.up) for p in (points, *bits)]
+        scene.replace_features(layer, [(0, line) for line in lines])
         layer.setRenderer3D(scene.line_renderer(layer, color, width))
         return layer
 
@@ -230,24 +242,28 @@ class View3D(QObject):
             self._add_layers()
 
     def set_look(self, settings, sun):
-        """Terrain, light and sky; only what changed, because terrain takes time to load."""
-        if self.canvas is None or self.projection is None:
-            return
-        terrain = tuple(settings[k] for k in ("terrain", "terrain_layer", "exaggeration"))
-        light = None if sun is None else (round(sun[0]), round(sun[1]))
-        look = (terrain, light, self.projection.unit)
+        """Terrain, light and sky. Terrain takes time to load, so it stays when it can."""
+        look = (*(settings[k] for k in ("terrain", "terrain_layer")), self.projection.up)
         if look == self._look:
+            self.set_light(sun)
             return
-        target = self.canvas.mapSettings()
+        self._stop_terrain()
         self._lights_off()
-        if self._look is None or self._look[0] != terrain or self._look[2] != look[2]:
-            scene.apply_look(target, settings, self.projection, sun, True)
-        else:
-            lights, sky = scene.light_settings(sun, True)
-            target.setTerrainShadingEnabled(sun is not None)
-            target.setLightSources(lights)
-            target.setBackgroundColor(sky)
-        self._look = look
+        target = self.canvas.mapSettings()
+        scene.apply_look(target, settings, self.projection, sun, True)
+        target.setTerrainRenderingEnabled(True)
+        self._look, self._light = look, _rounded(sun)
+
+    def set_light(self, sun):
+        if self._look is None or _rounded(sun) == self._light:
+            return
+        self._lights_off()
+        target = self.canvas.mapSettings()
+        lights, sky = scene.light_settings(sun, True)
+        target.setTerrainShadingEnabled(sun is not None)
+        target.setLightSources(lights)
+        target.setBackgroundColor(sky)
+        self._light = _rounded(sun)
 
     def _lights_off(self):
         """QGIS deletes old lights only later; until then they would shine too."""
@@ -262,7 +278,8 @@ class View3D(QObject):
         if self.canvas is None or self.projection is None:
             return
         map_settings = self.canvas.mapSettings()
-        self.set_look(flight.settings, state.sun)
+        # Another terrain comes with the next build, which also has the new scale.
+        self.set_light(state.sun)
         if state.pose is not None:
             self.canvas.cameraController().setCameraPose(
                 self.projection.camera_pose(state.pose, map_settings.origin())
@@ -373,6 +390,10 @@ class View3D(QObject):
         matrix[:3, :3] = np.column_stack([side, along, np.cross(side, along)]) * length / 1000
         matrix[:3, 3] = start
         self._place(item, matrix, origin, item.kind == "tip" or self._settings["trail"])
+
+
+def _rounded(sun):
+    return None if sun is None else (round(sun[0]), round(sun[1]))
 
 
 def _same_extent(a, b):

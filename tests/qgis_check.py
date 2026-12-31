@@ -2,14 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Runs the plugin in a real QGIS on a made-up valley: qgis --code tests/qgis_check.py
 
-Needs no network and no FFmpeg. Prints one line for each check and closes QGIS.
+Needs no network and no FFmpeg: map and terrain tiles come from a server in this script.
+Prints one line for each check and closes QGIS.
 """
 
 import gc
+import http.server
 import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import traceback
 
@@ -17,6 +20,7 @@ import numpy as np
 from osgeo import gdal, osr
 from qgis.core import (
     QgsApplication,
+    QgsCoordinateReferenceSystem,
     QgsFeature,
     QgsGeometry,
     QgsProject,
@@ -25,7 +29,20 @@ from qgis.core import (
     QgsSettings,
     QgsVectorLayer,
 )
-from qgis.PyQt.QtCore import QCoreApplication, QEvent, QEventLoop, QPoint, Qt, QTimer, QUrl
+from qgis.PyQt.QtCore import (
+    QBuffer,
+    QByteArray,
+    QCoreApplication,
+    QEvent,
+    QEventLoop,
+    QIODevice,
+    QPoint,
+    QRect,
+    Qt,
+    QTimer,
+    QUrl,
+)
+from qgis.PyQt.QtGui import QColor, QImage
 from qgis.PyQt.QtNetwork import QNetworkRequest
 from qgis.PyQt.QtTest import QTest
 from qgis.PyQt.QtWidgets import QApplication, QDialog, QDockWidget
@@ -37,6 +54,7 @@ for place in (os.environ.get("ROUTE_ANIMATION_REPO", ""), os.getcwd()):
         break
 
 FOLDER = tempfile.mkdtemp()
+PICTURES = os.environ.get("ROUTE_ANIMATION_PICTURES", FOLDER)
 failed = []
 PLACES = ("https://127.0.0.1:9/a.glb", "//127.0.0.1/share/a.glb")
 
@@ -59,6 +77,75 @@ def check(name, ok):
     print("PASS" if ok else "FAIL", name, flush=True)
     if not ok:
         failed.append(name)
+
+
+def tile(color):
+    image = QImage(256, 256, QImage.Format.Format_RGB32)
+    image.fill(QColor(*color))
+    data = QByteArray()
+    buffer = QBuffer(data)
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    return bytes(data)
+
+
+GROUND_M = 1500
+# The second one is the height in the colours of a terrain tile.
+TILES = {"map": tile((230, 0, 230)), "heights": tile((128 + GROUND_M // 256, GROUND_M % 256, 0))}
+
+
+class Tiles(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        # The second parameter is there to see that addresses arrive whole.
+        ok = self.path.endswith("?a=1&b=2")
+        self.send_response(200 if ok else 404)
+        self.end_headers()
+        if ok:
+            self.wfile.write(TILES[self.path.split("/")[1]])
+
+    def log_message(self, *_):
+        pass
+
+
+def serve_tiles():
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tiles)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return "http://127.0.0.1:%d/%%s/{z}/{x}/{y}?a=1&b=2" % server.server_address[1]
+
+
+def pixels(image):
+    image = image.convertToFormat(QImage.Format.Format_RGBA8888)
+    data = image.constBits()
+    data.setsize(image.sizeInBytes())
+    rows = np.frombuffer(bytes(data), "u1").reshape(image.height(), image.bytesPerLine())
+    return rows[:, : image.width() * 4].reshape(image.height(), image.width(), 4).astype(int)
+
+
+def window_picture(controller):
+    canvas = controller.view3d.canvas
+    screen = canvas.screen()
+    corner = canvas.mapToGlobal(QPoint(0, 0)) - screen.geometry().topLeft()
+    area = QRect(corner, canvas.size())
+    return screen.grabWindow(0, area.x(), area.y(), area.width(), area.height()).toImage()
+
+
+def is_map(image):
+    """Share of a picture that has the colour of the map tiles."""
+    rgb = pixels(image)
+    return float(np.mean((rgb[..., 0] > 60) & (rgb[..., 2] > 60) & (rgb[..., 1] < 40)))
+
+
+def off_center(image):
+    """How far the middle of the green things is from that of the picture, in heights of it."""
+    rgb = pixels(image)
+    rows, columns = np.nonzero((rgb[..., 1] > 90) & (rgb[..., 0] < 60) & (rgb[..., 2] < 60))
+    if not len(rows):
+        return 9.0
+    height, width = rgb.shape[:2]
+    near = np.abs(columns - width / 2) < height * 0.04  # a line also has far ends
+    if not near.any():
+        return 9.0
+    return float(abs(rows[near].mean() - height / 2) / height)
 
 
 def windows_3d():
@@ -112,7 +199,7 @@ def scene_ready(controller):
 
 
 def main():
-    from route_animation_3d import basemaps, classFactory, places
+    from route_animation_3d import basemaps, classFactory, export, ground, places, scene
     from route_animation_3d.old3d import LIVE_3D
 
     dem = valley()
@@ -250,6 +337,74 @@ def main():
     QgsProject.instance().read(file)
     check("the project opens again", until(lambda: c.track))
     wait(400)  # the flight plan is drawn a moment later
+
+    # Real map and terrain tiles, in metres that are too long: a second in Web Mercator
+    shown = QgsProject.instance().crs()
+    QgsProject.instance().setCrs(QgsCoordinateReferenceSystem("EPSG:3857"))
+    address = serve_tiles()
+    ground.TILE_URL = scene.TILE_URL = address % "heights"
+    for node in QgsProject.instance().layerTreeRoot().findLayers():
+        node.setItemVisibilityChecked(False)
+    tiles = basemaps._add([basemaps.Tiles("tiles", address % "map", 14, "")])
+    wait(200)
+    canvas.refresh()
+    until(lambda: not canvas.isDrawing())
+    canvas.setLayers(tiles)
+    until(lambda: not canvas.isDrawing())
+    wait(300)
+    check("a background map is drawn", is_map(canvas.grab().toImage()) > 0.8)
+    panel.open_gpx_file(path)
+    check("the project keeps its metres", QgsProject.instance().crs().authid() == "EPSG:3857")
+    c.set(terrain="online", height_mode="ground", above_ground=800.0, color="#00ff00")
+    c.set(view="left", profile=False, sun=False, exaggeration=1.0, aircraft="plane")
+    check("heights come from tiles", until(lambda: c.track and round(c.track.heights[0]) == 2300))
+    c.flight.progress = 0.5
+    parts = (("aircraft", "model", False), ("trail", "none", True))
+    for stretch in (1.0, 2.0):
+        for name, marker, trail in parts:
+            c.set(marker=marker, trail=trail, route_line=False, exaggeration=stretch)
+            wait(300)
+            source = export.FrameSource3D(
+                c.flight, c.model if marker == "model" else None, (640, 360), tiles
+            )
+            image = source.frame(c.flight.state())[0]
+            source.close()
+            image.save(os.path.join(PICTURES, "saved_%s_%d.png" % (name, stretch)))
+            check("saved picture shows the ground", is_map(image) > 0.3)
+            check("%s in place in a saved picture, x%d" % (name, stretch), off_center(image) < 0.05)
+    if LIVE_3D:
+        c.set(exaggeration=1.0)
+        c.open_3d()
+        for window in windows_3d():
+            window.windowHandle().setFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+            window.raise_()
+        for stretch in (1.0, 2.0):
+            for name, marker, trail in parts:
+                c.set(marker=marker, trail=trail, route_line=False, exaggeration=stretch)
+                wait(500)
+                c.refresh()
+                scene_ready(c)
+                c.refresh()
+                wait(700)
+                image = window_picture(c)
+                image.save(os.path.join(PICTURES, "live_%s_%d.png" % (name, stretch)))
+                check("3D view shows the ground", is_map(image) > 0.3)
+                check("%s in place in the 3D view, x%d" % (name, stretch), off_center(image) < 0.05)
+        # Saved with the window open, and opened again
+        file3 = os.path.join(FOLDER, "open.qgz")
+        QgsProject.instance().write(file3)
+        QgsProject.instance().read(file3)
+        wait(1500)
+        check("a project saved with the 3D view opens", until(lambda: c.track))
+        check("without the old window", not windows_3d() and not c.view3d.is_open)
+        c.open_3d()
+        check("and shows it again", c.view3d.is_open and scene_ready(c))
+        c.view3d.close()
+    QgsProject.instance().read(file)
+    until(lambda: c.track)
+    QgsProject.instance().setCrs(shown)
+    c.set(exaggeration=1.0, trail=True, route_line=True, marker="model")
+    wait(400)
 
     # Files, from a line of one kilometre
     short = QgsVectorLayer("LineString?crs=EPSG:32643", "short", "memory")

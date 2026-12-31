@@ -163,6 +163,7 @@ class Controller(QObject):
         project.crsChanged.disconnect(self._crs_changed)
         project.layersWillBeRemoved.disconnect(self._layers_removed)
         self.view3d.close()
+        scene.forget_online_heights()
         self.canvas.scene().removeItem(self.item)
 
     # -- settings -----------------------------------------------------------------
@@ -215,6 +216,7 @@ class Controller(QObject):
             self._plan_timer.start()
         self._load_model()
         self._route_timer.start()
+        self.view3d.forget_saved()
         self.settings_changed.emit()
 
     def _project_write(self, *_):

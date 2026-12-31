@@ -856,7 +856,12 @@ class Panel(QgsDockWidget):
         except gpx.GpxError as error:
             self.say(str(error), True)
             return
-        QgsProject.instance().addMapLayer(layer)
+        project = QgsProject.instance()
+        crs = project.crs()
+        project.addMapLayer(layer)
+        # A first layer brings its degrees to the project, and QGIS has no 3D in degrees.
+        if crs.isValid() and not crs.isGeographic():
+            project.setCrs(crs)
         self.controller.set(layer_id=layer.id(), height_mode="auto")
         self.controller._load_route()
         self.controller.zoom_to_route()

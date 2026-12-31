@@ -34,7 +34,7 @@ def prepare(target):
     target.readXml(element, QgsReadWriteContext())
 
 
-def change_saved(target, change):
+def change_saved(target, change, project=None):
     """Edit the settings in the form in which QGIS saves them, and give them back."""
     origin, layers = target.origin(), target.layers()
     document, context = QDomDocument(), QgsReadWriteContext()
@@ -45,12 +45,12 @@ def change_saved(target, change):
         place.setAttribute(axis, repr(getattr(origin, axis)()))
     change(document, element)
     target.readXml(element, context)
-    target.resolveReferences(QgsProject.instance())
+    target.resolveReferences(project or QgsProject.instance())
     target.setLayers(layers)
 
 
-def set_terrain(target, kind, layer_id, resolution, skirt, scale):
-    """kind: flat, dem or online."""
+def set_terrain(target, kind, layer, project, resolution, skirt, scale):
+    """kind: flat, or dem with a layer of that project."""
 
     def change(document, element):
         terrain = element.firstChildElement("terrain")
@@ -61,11 +61,11 @@ def set_terrain(target, kind, layer_id, resolution, skirt, scale):
             new.setAttribute("resolution", resolution)
             new.setAttribute("skirt-height", repr(float(skirt)))
         if kind == "dem":
-            new.setAttribute("layer", layer_id)
+            new.setAttribute("layer", layer.id())
         if old.isNull():
             terrain.appendChild(new)
         else:
             terrain.replaceChild(new, old)
 
-    change_saved(target, change)
+    change_saved(target, change, project)
     target.setTerrainVerticalScale(scale)

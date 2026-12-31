@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Turns pictures into a file: MP4 through FFmpeg, AVI, PNG files or a PowerPoint slide."""
 
+import glob
 import os
 import shutil
 import tempfile
@@ -46,6 +47,9 @@ def find_ffmpeg():
             os.path.join(local, "Microsoft", "WinGet", "Links", name),
             os.path.join(programs, "ffmpeg", "bin", name),
         ]
+        # QGIS starts with a PATH of its own, so the place where WinGet unpacks it is needed.
+        packages = os.path.join(glob.escape(local), "Microsoft", "WinGet", "Packages")
+        places += sorted(glob.glob(os.path.join(packages, "*FFmpeg*", "ffmpeg-*", "bin", name)))
     else:
         places += ["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/opt/homebrew/bin/ffmpeg"]
     return next((os.path.normpath(p) for p in places if os.path.isabs(p) and os.path.isfile(p)), "")

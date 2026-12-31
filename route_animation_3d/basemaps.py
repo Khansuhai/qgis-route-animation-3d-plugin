@@ -126,6 +126,12 @@ def _quoted(text):
     return bytes(QUrl.toPercentEncoding(text)).decode("ascii")
 
 
+def tile_source(url, zoom):
+    """The source of a map made of tiles. QGIS before 4 does not decode an address that is
+    encoded as a whole, so only the sign that would end it is."""
+    return "type=xyz&url=%s&zmin=0&zmax=%d" % (url.replace("&", "%26"), zoom)
+
+
 def has_key(kind):
     login = QgsSettings().value(SETTINGS + "login_" + kind, "", str)
     return bool(login) and login in QgsApplication.authManager().configIds()
@@ -157,7 +163,7 @@ def _add(tiles, login=""):
     project = QgsProject.instance()
     root, out = project.layerTreeRoot(), []
     for tile in tiles:
-        source = "type=xyz&url=%s&zmin=0&zmax=%d" % (_quoted(tile.url), tile.zoom)
+        source = tile_source(tile.url, tile.zoom)
         if login:
             source += "&authcfg=" + login
         layer = QgsRasterLayer(source, tile.name, "wms")

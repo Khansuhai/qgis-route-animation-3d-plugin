@@ -35,12 +35,15 @@ from qgis.core import (
 from qgis.PyQt.QtGui import QColor
 
 from . import old3d
+from .basemaps import tile_source
 from .core import camera
 from .core.geometry import destination
 from .core.models import BODY, triangles_wkb
 from .core.sun import light_direction, sunlight
+from .ground import TILE_URL
 
 DEFAULT_SKY = (168, 205, 240)
+TERRAIN_ZOOM = 14  # the finest tiles, with pixels of about 8 m
 VIEW_MARGIN_M = 25000.0  # land shown around the route
 
 
@@ -172,14 +175,19 @@ def replace_features(layer, geometries):
     layer.updateExtents()
 
 
-def triangles_geometry(triangles):
+# QGIS multiplies the heights of everything it draws by the scale of the terrain. Ours have
+# that scale already, so it is taken out before QGIS gets them.
+
+
+def triangles_geometry(triangles, scale):
+    triangles = triangles / [1.0, 1.0, scale]
     geometry = QgsGeometry()
     geometry.fromWkb(triangles_wkb(triangles))
     return geometry
 
 
-def line_geometry(points):
-    points = np.asarray(points)
+def line_geometry(points, scale):
+    points = np.asarray(points) / [1.0, 1.0, scale]
     return QgsGeometry(
         QgsLineString(points[:, 0].tolist(), points[:, 1].tolist(), points[:, 2].tolist())
     )
@@ -221,28 +229,42 @@ def route_extent(track, projection):
     return box.buffered(margin)
 
 
+_online = []
+
+
+def online_heights():
+    """A project of our own with the public terrain tiles as its only layer."""
+    if not _online:
+        source = tile_source(TILE_URL, TERRAIN_ZOOM) + "&interpretation=terrariumterrain"
+        project = QgsProject()
+        project.addMapLayer(QgsRasterLayer(source, "Terrain tiles", "wms"), False)
+        _online.append(project)
+    return _online[0]
+
+
+def forget_online_heights():
+    _online.clear()
+
+
 def set_terrain(target, settings, projection):
-    kind, layer = settings["terrain"], None
-    if kind == "layer":
+    kind, layer, project = settings["terrain"], None, QgsProject.instance()
+    if kind == "online":
+        # Not QGIS's own online terrain: all its threads share one downloader, and 3.40 and
+        # 3.44 crash. The same tiles as a layer are loaded safely.
+        kind, project = "dem", online_heights()
+        layer = next(iter(project.mapLayers().values()))
+    elif kind == "layer":
         layer = QgsProject.instance().mapLayer(settings["terrain_layer"])
         kind = "dem" if isinstance(layer, QgsRasterLayer) else "flat"
     # Tiles of different detail do not meet exactly; the skirt closes the gaps.
     resolution, skirt = 32, 400 * projection.unit
     if old3d.Y_UP:
-        old3d.set_terrain(
-            target, kind, layer.id() if layer else "", resolution, skirt, projection.up
-        )
+        old3d.set_terrain(target, kind, layer, project, resolution, skirt, projection.up)
         return
     # These classes came with QGIS 3.42.
-    from qgis._3d import (
-        QgsDemTerrainSettings,
-        QgsFlatTerrainSettings,
-        QgsOnlineDemTerrainSettings,
-    )
+    from qgis._3d import QgsDemTerrainSettings, QgsFlatTerrainSettings
 
-    if kind == "online":
-        out = QgsOnlineDemTerrainSettings()
-    elif kind == "dem":
+    if kind == "dem":
         out = QgsDemTerrainSettings()
         out.setLayer(layer)
     else:

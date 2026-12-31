@@ -86,7 +86,7 @@ class FrameSource3D:
         self.free_pose = None
 
     def _set_line(self, layer, points, color, width):
-        lines = [(0, scene.line_geometry(points))] if len(points) > 1 else []
+        lines = [(0, scene.line_geometry(points, self.projection.up))] if len(points) > 1 else []
         scene.replace_features(layer, lines)
         layer.setRenderer3D(scene.line_renderer(layer, color, max(1.5, width * self.scale)))
 
@@ -117,7 +117,7 @@ class FrameSource3D:
             scene.replace_features(
                 self.marker,
                 [
-                    (material, scene.triangles_geometry(np.concatenate(groups)))
+                    (material, scene.triangles_geometry(np.concatenate(groups), self.projection.up))
                     for material, groups in pieces.items()
                 ],
             )
