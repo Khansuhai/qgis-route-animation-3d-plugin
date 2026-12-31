@@ -14,6 +14,7 @@ from osgeo import gdal, osr
 from qgis.core import QgsFeature, QgsGeometry, QgsProject, QgsRasterLayer, QgsVectorLayer
 from qgis.PyQt.QtCore import QCoreApplication, QEvent, QEventLoop, QPoint, Qt, QTimer
 from qgis.PyQt.QtTest import QTest
+from qgis.PyQt.QtWidgets import QApplication, QDialog, QDockWidget
 from qgis.utils import iface
 
 for place in (os.environ.get("ROUTE_ANIMATION_REPO", ""), os.getcwd()):
@@ -43,6 +44,17 @@ def check(name, ok):
     print("PASS" if ok else "FAIL", name, flush=True)
     if not ok:
         failed.append(name)
+
+
+def windows_3d():
+    """The windows that hold a 3D view, docked or not."""
+    found = []
+    for widget in QApplication.allWidgets():
+        if widget.metaObject().className() == "Qgs3DMapCanvasWidget":
+            while widget is not None and not isinstance(widget, (QDialog, QDockWidget)):
+                widget = widget.parentWidget()
+            found.append(widget)
+    return found
 
 
 def raster(name, bands):
@@ -153,18 +165,27 @@ def main():
     check("a bad model becomes the drone", c.model is c._built_in_model("drone"))
     c.set(aircraft="plane")
 
-    # 3D
-    c.open_3d()
-    check("3D view opens", c.view3d.is_open and scene_ready(c))
-    for view in ("chase", "birdseye", "left", "right", "front", "orbit", "sweep", "pilot"):
-        c.set(view=view)
-        c.play()
-        wait(150)
-        c.pause()
-    check("every part is in the scene", all(item.pieces for item in c.view3d.items))
-    panel.view_button.click()
-    wait(200)
-    check("3D view closes", not c.view3d.is_open)
+    # 3D. QGIS 3.44 crashes when a view goes away while its terrain loads, so each way
+    # of closing comes right after the camera has moved.
+    closers = (
+        ("the button", panel.view_button.click),
+        ("the window's own button", lambda: windows_3d()[0].close()),
+        ("a new project", QgsProject.instance().clear),
+    )
+    for how, close in closers:
+        c.open_3d()
+        check("3D view opens", c.view3d.is_open and scene_ready(c))
+        for view in ("chase", "birdseye", "left", "right", "front", "orbit", "sweep", "pilot"):
+            c.set(view=view)
+            c.play()
+            wait(150)
+            c.pause()
+        check("every part is in the scene", all(item.pieces for item in c.view3d.items))
+        close()
+        wait(500)
+        check("3D view closes with " + how, not c.view3d.is_open and not windows_3d())
+    QgsProject.instance().read(file)
+    check("the project opens again", until(lambda: c.track))
 
     # Files, from a line of one kilometre
     short = QgsVectorLayer("LineString?crs=EPSG:32643", "short", "memory")
@@ -204,7 +225,14 @@ def main():
     check("unloads", True)
 
 
+def unexpected(kind, value, trace):
+    """An error in a slot does not stop the script, so it has to be counted here."""
+    traceback.print_exception(kind, value, trace)
+    failed.append("%s: %s" % (kind.__name__, value))
+
+
 def run():
+    sys.excepthook = unexpected
     try:
         main()
     except Exception:

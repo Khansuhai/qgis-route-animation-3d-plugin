@@ -5,10 +5,11 @@ instead, and the transform of each mesh in the scene is set to where it belongs.
 """
 
 import numpy as np
-from qgis.core import QgsRectangle
+from qgis.core import QgsProject, QgsRectangle
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import QObject, QTimer, pyqtSignal
+from qgis.PyQt.QtCore import QEvent, QObject, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import QMatrix4x4
+from qgis.PyQt.QtWidgets import QApplication, QDialog, QDockWidget
 
 from . import scene
 from .core import camera
@@ -60,25 +61,70 @@ class View3D(QObject):
     def open(self):
         """Open the window. Returns False when QGIS refuses, as it does for degrees."""
         if self.canvas is None:
+            self._forget()
             canvas = self.iface.createNewMapCanvas3D(NAME)
             if canvas is None or canvas.scene() is None:
                 return False
             self.canvas = canvas
             canvas.destroyed.connect(self._gone)
             canvas.mapSettings().layersChanged.connect(self._layers_changed)
+            QgsProject.instance().aboutToBeCleared.connect(self._project_closing)
+            self._watch_window()
         return True
+
+    def _watch_window(self):
+        """Hear about the window's own close button, also after it was docked or undocked."""
+        for widget in QApplication.allWidgets():
+            if widget.metaObject().className() != "Qgs3DMapCanvasWidget":
+                continue
+            window = widget
+            while window is not None and not isinstance(window, (QDialog, QDockWidget)):
+                window = window.parentWidget()
+            if window is not None and window.windowTitle() == NAME:
+                widget.installEventFilter(self)
+                window.installEventFilter(self)
+
+    def eventFilter(self, _watched, event):
+        if event.type() == QEvent.Type.Close:
+            self._stop_terrain()
+        elif event.type() == QEvent.Type.ParentChange and self.canvas is not None:
+            QTimer.singleShot(0, self._watch_window)
+        return False
+
+    def _stop_terrain(self):
+        """QGIS 3.44 crashes when a 3D view goes away while its terrain is still loading."""
+        if self.canvas is not None and not sip.isdeleted(self.canvas):
+            self._relink.stop()
+            self.canvas.mapSettings().setTerrainRenderingEnabled(False)
 
     def close(self):
         if self.canvas is not None:
-            self.iface.closeMapCanvas3D(NAME)
+            self._stop_terrain()
+            self._forget()
         self._gone()
 
+    def _project_closing(self):
+        """QGIS deletes the layers next, and a scene that still has them crashes."""
+        if not sip.isdeleted(self.canvas):
+            self._busy = True
+            self.canvas.mapSettings().setLayers([])
+            self._busy = False
+        self.close()
+
+    def _forget(self):
+        """Drop the view that QGIS keeps in the project, or the next one gets another name."""
+        self.iface.closeMapCanvas3D(NAME)
+        QgsProject.instance().viewsManager().remove3DView(NAME)
+
     def _gone(self, *_):
-        was_open, self.canvas = self.canvas is not None, None
+        if self.canvas is None:
+            return
+        self.canvas = None
+        QgsProject.instance().aboutToBeCleared.disconnect(self._project_closing)
+        # QGIS takes the scene apart later, so the layers have to outlive this call.
         self._old = [item.layer for item in self.items]
         self.items, self._look = [], None
-        if was_open:
-            self.closed.emit()
+        self.closed.emit()
 
     # -- building -----------------------------------------------------------------
 
@@ -242,8 +288,9 @@ class View3D(QObject):
             if not self._relink.isActive():
                 self._relink.start()
             return
-        if item.pieces:
+        if item.pieces and not any(sip.isdeleted(piece[0]) for piece in item.pieces):
             return
+        item.pieces = []
         for thing in item.entity.findChildren(QObject):
             if thing.metaObject().className() != "QgsGeoTransform":
                 continue
@@ -260,7 +307,6 @@ class View3D(QObject):
             instances = mesh.property("instanceCount") if mesh is not None else 0
             piece = [thing, shift + origin - self.home, mesh, instances]
             item.pieces.append(piece)
-            thing.destroyed.connect(lambda *_, i=item: i.pieces.clear())
 
     def _place(self, item, matrix, origin, visible):
         for transform, offset, *_ in item.pieces:
