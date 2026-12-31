@@ -3,6 +3,7 @@
 """Heights of the ground, from a raster layer or from the public terrain tiles."""
 
 import math
+from functools import partial
 
 from qgis.core import (
     QgsCoordinateReferenceSystem,
@@ -15,6 +16,8 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QObject, QUrl
 from qgis.PyQt.QtGui import QImage
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
+
+from .replies import when_done
 
 TILE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 TILE_CREDIT = "Terrain: Mapzen, AWS Terrain Tiles"
@@ -165,7 +168,7 @@ class Ground(QObject):
             query.setTransferTimeout(TIMEOUT_MS)
             reply = QgsNetworkAccessManager.instance().get(query)
             self._replies.append(reply)
-            reply.finished.connect(lambda r=reply, t=(z, x, y): loaded(r, t))
+            when_done(reply, partial(loaded, reply, (z, x, y)))
 
     def _sample(self, lng, lat, zoom):
         """Height between the four nearest pixels."""

@@ -24,6 +24,7 @@ from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
 from .core.track import nearest_distance
 from .overlays import Place
+from .replies import when_done
 
 # PyQGIS takes the new names of field types since 3.38.
 TEXT = QMetaType.Type.QString if Qgis.versionInt() >= 33800 else QVariant.String
@@ -134,7 +135,7 @@ def download(track, reach, done, failed):
             return
         done(places_layer(found))
 
-    reply.finished.connect(finish)
+    when_done(reply, finish)
 
 
 def places_layer(found):

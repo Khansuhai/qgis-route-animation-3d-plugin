@@ -30,6 +30,7 @@ from .core.flight import Flight
 from .core.geometry import cumulative_distances
 from .core.track import Track, absolute_track, ground_points, ground_track
 from .ground import TILE_CREDIT, Ground
+from .replies import when_done
 from .view3d import View3D
 
 SCOPE = "RouteAnimation3D"
@@ -514,7 +515,7 @@ class Controller(QObject):
                     return
                 self._use_custom(data, None)
 
-            reply.finished.connect(finish)
+            when_done(reply, finish)
             return
         folder = os.path.dirname(os.path.abspath(path))
 

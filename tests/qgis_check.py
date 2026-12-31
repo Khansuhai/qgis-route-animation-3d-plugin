@@ -5,6 +5,7 @@
 Needs no network and no FFmpeg. Prints one line for each check and closes QGIS.
 """
 
+import gc
 import json
 import os
 import sys
@@ -111,7 +112,7 @@ def scene_ready(controller):
 
 
 def main():
-    from route_animation_3d import basemaps, classFactory
+    from route_animation_3d import basemaps, classFactory, places
     from route_animation_3d.old3d import LIVE_3D
 
     dem = valley()
@@ -214,6 +215,14 @@ def main():
     check("QGIS sends the key itself", any(b"SECRET" in value for value in sent))
     QgsProject.instance().removeMapLayers([layer.id() for layer in added])
     QgsProject.instance().write(file)
+
+    # Python cleans up while an answer is on its way
+    answers = []
+    places.OVERPASS = "http://127.0.0.1:9/"  # nobody answers there
+    for _ in range(20):
+        places.download(c.track, 100, answers.append, answers.append)
+        gc.collect()
+    check("answers survive a clean-up of memory", until(lambda: len(answers) == 20))
 
     # 3D. QGIS 3.44 crashes when a view goes away while its terrain loads, so each way
     # of closing comes right after the camera has moved.

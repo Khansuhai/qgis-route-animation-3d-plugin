@@ -20,6 +20,8 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QByteArray, QUrl
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
+from .replies import when_done
+
 Basemap = namedtuple("Basemap", "key name layers key_kind note")
 Tiles = namedtuple("Tiles", "name url zoom credit")
 
@@ -208,7 +210,7 @@ def _google_session(basemap, login, done, failed):
             return
         done(layers)
 
-    reply.finished.connect(finish)
+    when_done(reply, finish)
 
 
 def is_google(layer):
