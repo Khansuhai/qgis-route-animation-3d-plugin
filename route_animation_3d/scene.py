@@ -25,6 +25,7 @@ from qgis.core import (
     QgsFeature,
     QgsGeometry,
     QgsLineString,
+    QgsNullSymbolRenderer,
     QgsPointXY,
     QgsProject,
     QgsRasterLayer,
@@ -161,6 +162,8 @@ def line_renderer(layer, color, width):
 def memory_layer(kind, crs, name):
     layer = QgsVectorLayer(kind + "?field=material:integer", name, "memory")
     layer.setCrs(crs)
+    # Drawn in 3D only, or QGIS also paints it flat on the ground.
+    layer.setRenderer(QgsNullSymbolRenderer())
     return layer
 
 
@@ -292,7 +295,7 @@ def light_settings(sun, live=False):
     fill.setColor(QColor(205, 222, 255))
     # Tuned so that flat ground at noon is about as bright as the map itself.
     sun_share, fill_share = (0.72, 0.25) if _gamma() else (0.55, 0.42)
-    # Measured in 3.44 and 4.4: every light counts twice in the 3D window, not in pictures.
+    # QGIS counts lights twice when they are set in a scene that is already there.
     twice = 0.5 if live else 1.0
     fill.setIntensity(twice * fill_share * min(1.0, 0.25 + strength * 0.75))
     light.setIntensity(twice * strength * (sun_share if sun else 1.0))
@@ -358,6 +361,10 @@ def _enable_shadows(target, distance):
         shadow = element.firstChildElement("shadow-rendering")
         if not shadow.isNull():
             shadow.setAttribute("shadow-rendering-enabled", "1")
+            shadow.setAttribute("selected-directional-light", "0")
+            # With less, the ground throws specks of shadow on itself.
+            shadow.setAttribute("shadow-bias", "0.001")
+            shadow.setAttribute("shadow-map-resolution", "4096")
             shadow.setAttribute("max-shadow-rendering-distance", str(int(distance)))
 
     old3d.change_saved(target, change)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Saving a 3D video is several times faster in QGIS 3. The plugin no longer makes QGIS paint the
+  background map on the ground again for every picture.
+- Fixed: videos became too bright when the sun moves during the flight.
+- Fixed: shadows were missing in QGIS 3.34 to 3.40 and grainy in 3.44.
+- Removing a layer or closing the project while a video is saved stops the saving cleanly.
+
 ## 0.2.0
 
 - Works from QGIS 3.34 on. The live 3D window needs QGIS 3.36; saving 3D videos works in all.

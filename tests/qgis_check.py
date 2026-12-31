@@ -135,6 +135,14 @@ def is_map(image):
     return float(np.mean((rgb[..., 0] > 60) & (rgb[..., 2] > 60) & (rgb[..., 1] < 40)))
 
 
+def brightness(image):
+    """Mean of the lower half, where the ground is."""
+    ground = image.copy(0, image.height() // 2, image.width(), image.height() // 2)
+    small = ground.scaled(16, 8, transformMode=Qt.TransformationMode.SmoothTransformation)
+    spots = [small.pixelColor(x, y).lightness() for x in range(16) for y in range(8)]
+    return sum(spots) / len(spots)
+
+
 def off_center(image):
     """How far the middle of the green things is from that of the picture, in heights of it."""
     rgb = pixels(image)
@@ -373,6 +381,26 @@ def main():
             image.save(os.path.join(PICTURES, "saved_%s_%d.png" % (name, stretch)))
             check("saved picture shows the ground", is_map(image) > 0.3)
             check("%s in place in a saved picture, x%d" % (name, stretch), off_center(image) < 0.05)
+    # One scene for many pictures, while the sun moves
+    c.set(marker="model", trail=True, sun=True, sun_start=15.0, sun_end=17.0, exaggeration=1.0)
+    for shadows in (True, False):
+        c.set(shadows=shadows)
+        images, bright = [], []
+        source = export.FrameSource3D(c.flight, c.model, (320, 180), tiles)
+        for step in range(5):
+            c.flight.progress = 0.3 + 0.01 * step
+            images.append(source.frame(c.flight.state())[0])
+            bright.append(brightness(images[-1]))
+        source.close()
+        fresh = export.FrameSource3D(c.flight, c.model, (320, 180), tiles)
+        last = brightness(fresh.frame(c.flight.state())[0])
+        fresh.close()
+        name = "with shadows" if shadows else "without shadows"
+        steady = max(bright) - min(bright) < 0.08 * max(bright)
+        check("the light is steady %s %s" % (name, [round(b) for b in bright]), steady)
+        check("the last picture is like a first one, " + name, abs(bright[-1] - last) < 0.03 * last)
+    c.set(sun=False, shadows=True)
+    c.flight.progress = 0.5
     if LIVE_3D:
         c.set(exaggeration=1.0)
         c.open_3d()

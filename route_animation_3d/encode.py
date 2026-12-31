@@ -16,7 +16,7 @@ from .core.containers import AviWriter, write_pptx
 FFMPEG_KEY = "route_animation_3d/ffmpeg"
 # Best first. h264_mf is part of Windows, the last two are in every build.
 ENCODERS = (
-    ("libx264", ["-preset", "medium", "-crf", "18"]),
+    ("libx264", ["-preset", "faster", "-crf", "18"]),
     ("h264_videotoolbox", ["-b:v", "14M"]),
     ("h264_mf", ["-b:v", "14M"]),
     ("libopenh264", ["-b:v", "14M"]),

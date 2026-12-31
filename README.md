@@ -53,8 +53,9 @@ There is a [feature by feature comparison with GeoLibre](docs/geolibre.md), wher
   way to get it is `winget install ffmpeg`. The plugin then finds it, or you choose `ffmpeg.exe` in
   the panel. AVI and PNG need nothing. A PowerPoint slide made without FFmpeg holds an AVI video,
   which only PowerPoint for Windows plays.
-- Saving a 3D video is slow, because each picture waits until the terrain is sharp. On a laptop, 37
-  seconds of 720p took 7 to 13 minutes. The panel shows the time left.
+- Saving a 3D video takes longer than playing it, because each picture waits until the terrain is
+  sharp. The panel shows the time left. A sun that moves during the flight makes it slower when
+  shadows are on; without shadows it makes no difference.
 - You see shadows only in the saved video. QGIS gives plugins no way to turn them on in its 3D window.
 
 ## Background maps
@@ -114,9 +115,9 @@ qgis --code tests/qgis_check.py
 ## Licence and thanks
 
 Copyright (C) 2026 Suhail Khan and Tooba Iftikhar. The plugin is free software under the GNU General
-Public License, version 2 or later, the licence QGIS itself uses. You may use, change and share it. If you share it,
-changed or not, keep the copyright and credits and use the same licence. The full text is in
-[LICENSE](LICENSE).
+Public License, version 2 or later, the licence QGIS itself uses. You may use, change and share it.
+If you share it, changed or not, keep the copyright and credits and use the same licence. The full
+text is in [LICENSE](LICENSE).
 
 The route engine and the plane, helicopter and drone are ported from the Route Animation tool of
 [GeoLibre](https://github.com/opengeos/GeoLibre), Copyright (c) 2026 Qiusheng Wu, MIT License. Its
