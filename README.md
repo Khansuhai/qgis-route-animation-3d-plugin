@@ -6,8 +6,8 @@ Fly a plane, helicopter or drone along any line over 3D terrain, and save it as 
 
 ![A plane follows the Hunza valley](docs/hunza.jpg)
 
-Works in QGIS 3.34 to 4.x, on Windows, Linux and macOS. The live 3D window needs QGIS 3.36 or newer;
-in 3.34 you can play on the map and save 3D videos.
+It works in QGIS 3.34 to 4.x and has been tested on Windows and Linux. The live 3D window needs QGIS
+3.36 or newer. In 3.34 you can still play the route on the map and save 3D videos.
 
 ## Install
 
@@ -29,48 +29,55 @@ it to Web Mercator.
 
 ## What it can do
 
-- **Routes**: any line layer, GPX tracks, or a flight plan with take-off, landing and a different
-  height for each stretch.
-- **Marker**: plane, helicopter, drone, your own `.glb` or `.gltf` model, arrow or point. Aircraft
-  lean into turns, and rotors spin.
-- **Camera**: chase, bird's eye, left, right, front, orbit, sweep and pilot. It rises by itself when
-  a mountain is in the way.
-- **Picture**: height profile, place names as you pass, sunlight and shadows by time of day, title.
-- **Save as**: MP4, AVI, PNG pictures, or a PowerPoint slide that plays the video. Widescreen,
-  vertical for Reels and Shorts, portrait or square. 180p to 4K, at 24, 30 or 60 frames a second.
+The route can be any line layer or a GPX track. You can also plan a flight by clicking on the map,
+with take-off, landing and a different height for each stretch.
 
-[How it compares with GeoLibre](docs/geolibre.md), feature by feature.
+A plane, helicopter or drone flies along it. The aircraft lean into turns and their rotors spin. Your
+own `.glb` or `.gltf` model works too, and so does a plain arrow or point.
+
+There are eight cameras: chase, bird's eye, left, right, front, orbit, sweep and pilot. When a
+mountain gets in the way, the camera climbs over it.
+
+You can add a title, a height profile, place names that come up as you pass them, and sunlight and
+shadows for a time of day.
+
+Videos are saved as MP4 or AVI. You can also save PNG pictures, or a PowerPoint slide that plays the
+video. The shape can be widescreen, vertical (for Reels and Shorts), portrait or square, from 180p to
+4K at 24, 30 or 60 frames a second.
+
+There is a [feature by feature comparison with GeoLibre](docs/geolibre.md), where the idea comes from.
 
 ## Good to know
 
-- **MP4 needs FFmpeg.** It is free, and QGIS plugins may not include it. The easiest way on
-  Windows is `winget install ffmpeg`. The plugin finds it, or you choose `ffmpeg.exe` in the panel.
-  AVI and PNG need nothing. A PowerPoint slide made without FFmpeg holds an AVI video, which only
-  PowerPoint for Windows plays.
-- **Saving takes longer than watching.** A 3D video of 37 seconds in 720p took 7 to 13 minutes
-  on a laptop. Each picture waits until the terrain is sharp. The panel shows the time left.
-- **Shadows are only in the saved video.** QGIS gives plugins no way to turn them on in its window.
+- MP4 needs FFmpeg, which is free but may not be included in a QGIS plugin. On Windows the easiest
+  way to get it is `winget install ffmpeg`. The plugin then finds it, or you choose `ffmpeg.exe` in
+  the panel. AVI and PNG need nothing. A PowerPoint slide made without FFmpeg holds an AVI video,
+  which only PowerPoint for Windows plays.
+- Saving a 3D video is slow, because each picture waits until the terrain is sharp. On a laptop, 37
+  seconds of 720p took 7 to 13 minutes. The panel shows the time left.
+- You see shadows only in the saved video. QGIS gives plugins no way to turn them on in its 3D window.
 
 ## Background maps
 
 | Map | Needs | Videos |
 | --- | --- | --- |
-| Sentinel-2 satellite, with or without names | nothing | yes, non-commercial, with the credit |
+| Sentinel-2 satellite, with or without names | nothing | yes, for non-commercial use, with the credit |
 | OpenStreetMap, OpenTopoMap | nothing | yes, with the credit |
 | USGS aerial photos (United States) | nothing | yes |
 | Esri World Imagery | your ArcGIS key | see your Esri terms |
-| Google satellite, with or without names | your Google Map Tiles API key | **no**, Google does not allow it |
+| Google satellite, with or without names | your Google Map Tiles API key | no, Google does not allow it |
 
-You can use any other layer as the background. The credits of the maps above are written on the video.
-Your keys are kept in the encrypted password store of QGIS and are not written into projects.
+Any other layer can be the background too. The plugin writes the credits of these maps on the video.
+Your keys stay in the encrypted password store of QGIS and are never written into a project.
 
-## Safety
+## Privacy and safety
 
-- There is no tracking. The plugin contacts only the map, terrain and place name services it lists, and
-  they see the area you look at, as with any online map.
-- A project from somebody else cannot make it load a model from a web or network address: it asks first.
-- Models are read as plain data with limits on size. Nothing in a file is ever run.
-- FFmpeg is started directly, without a command shell, and never from the current folder.
+The plugin does no tracking. It contacts only the map, terrain and place name services, and they see
+which area you look at, as with any online map.
+
+If someone sends you a project that points to a model on a web or network address, the plugin asks
+before it loads the model. Models are read as plain data with limits on their size, and nothing in
+them is run. FFmpeg is started directly, without a command shell, and never from the current folder.
 
 Found a problem? Please [open an issue](https://github.com/Khansuhai/qgis-route-animation-3d-plugin/issues). What changed in each version is in the
 [changelog](CHANGELOG.md).
@@ -100,14 +107,15 @@ qgis --code tests/qgis_check.py
 
 ## Authors
 
-- **Suhail Khan**, main author and contact: ksuhail55555@gmail.com
-- **Tooba Iftikhar**: toobaiftikhar383@gmail.com
+- Suhail Khan, main author and contact: ksuhail55555@gmail.com
+- Tooba Iftikhar: toobaiftikhar383@gmail.com
 
 ## Licence and thanks
 
-Copyright (C) 2026 Suhail Khan. GNU General Public License, version 2 or later. See
-[LICENSE](LICENSE). You may use, change and share it if you keep the copyright and credits and share
-your version under the same licence.
+Copyright (C) 2026 Suhail Khan. The plugin is free software under the GNU General Public License,
+version 2 or later, the licence QGIS itself uses. You may use, change and share it. If you share it,
+changed or not, keep the copyright and credits and use the same licence. The full text is in
+[LICENSE](LICENSE).
 
 The route engine and the plane, helicopter and drone are ported from the Route Animation tool of
 [GeoLibre](https://github.com/opengeos/GeoLibre), Copyright (c) 2026 Qiusheng Wu, MIT License. Its
