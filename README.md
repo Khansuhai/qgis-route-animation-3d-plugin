@@ -1,0 +1,80 @@
+# Route Animation 3D for QGIS
+
+Fly a plane, helicopter or drone along any line over 3D terrain, and save it as a video.
+
+![A plane follows the Hunza valley](docs/hunza.jpg)
+
+Works in QGIS 3.44 and in QGIS 4, on Windows, Linux and macOS.
+
+## Quick start
+
+1. Press the **Route Animation 3D** button. The panel opens on the right.
+2. Pick a line layer, press **Open GPX track…**, or press **Plan flight** and click the map.
+3. Press **Play**. Press **3D view** for the terrain.
+4. Under **Save video**, choose the kind of file and the shape, and press **Save…**.
+
+A 3D view needs a project measured in metres. If yours is in degrees, the plugin offers to change
+it to Web Mercator.
+
+## What it can do
+
+- **Routes**: any line layer, GPX tracks, or a flight plan with take-off, landing and a different
+  height for each stretch.
+- **Marker**: plane, helicopter, drone, your own `.glb` or `.gltf` model, arrow or point. Aircraft
+  lean into turns, and rotors spin.
+- **Camera**: chase, bird's eye, left, right, front, orbit, sweep and pilot. It rises by itself when
+  a mountain is in the way.
+- **Picture**: height profile, place names as you pass, sunlight and shadows by time of day, title.
+- **Save as**: MP4, AVI, PNG pictures, or a PowerPoint slide that plays the video. Widescreen,
+  vertical for Reels and Shorts, portrait or square. 180p to 4K, at 24, 30 or 60 frames a second.
+
+[How it compares with GeoLibre](docs/geolibre.md), feature by feature.
+
+## Good to know
+
+- **MP4 needs FFmpeg.** It is free, and QGIS plugins may not include it. The easiest way on
+  Windows is `winget install ffmpeg`. The plugin finds it, or you choose `ffmpeg.exe` in the panel.
+  AVI and PNG need nothing. A PowerPoint slide made without FFmpeg holds an AVI video, which only
+  PowerPoint for Windows plays.
+- **Saving takes longer than watching.** Each picture waits until the terrain is sharp. The panel
+  shows the time left.
+- **Shadows are only in the saved video.** QGIS gives plugins no way to turn them on in its window.
+
+## Background maps
+
+| Map | Needs | Videos |
+| --- | --- | --- |
+| Sentinel-2 satellite, with or without names | nothing | yes, non-commercial, with the credit |
+| OpenStreetMap, OpenTopoMap | nothing | yes, with the credit |
+| USGS aerial photos (United States) | nothing | yes |
+| Esri World Imagery | your ArcGIS key | see your Esri terms |
+| Google satellite, with or without names | your Google Map Tiles API key | **no**, Google does not allow it |
+
+You can use any other layer as the background. The credits of the maps above are written on the video.
+Your keys stay on your computer, but a layer that uses a key has it in its address. Do not share a
+project with such a layer.
+
+## Development
+
+```
+pip install pytest numpy ruff
+pytest tests
+ruff check .
+python scripts/package.py     # writes dist/route_animation_3d.zip
+```
+
+`route_animation_3d/core` has no QGIS in it, so its tests run anywhere. `tests/qgis_check.py` runs the
+whole plugin inside a real QGIS:
+
+```
+qgis --code tests/qgis_check.py
+```
+
+## Licence and thanks
+
+GNU General Public License, version 2 or later. See [LICENSE](LICENSE).
+
+The route engine and the plane, helicopter and drone are ported from the Route Animation tool of
+[GeoLibre](https://github.com/opengeos/GeoLibre), Copyright (c) 2026 Qiusheng Wu, MIT License. Its
+licence is in [`route_animation_3d/models`](route_animation_3d/models/LICENSE-GeoLibre-MIT.txt). This
+plugin is not affiliated with GeoLibre.
