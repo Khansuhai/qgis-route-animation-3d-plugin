@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- Fixed: in QGIS 3.44 the first picture of a 3D video was seen from the wrong place.
+- The status bar says so when the 3D window finishes loading before it closes.
+
 ## 0.2.2
 
 - Fixed: in QGIS 3.42 and later a video with online terrain, sun and shadows had no ground.

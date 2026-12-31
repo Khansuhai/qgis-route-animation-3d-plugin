@@ -89,6 +89,9 @@ class FrameSource3D:
         QgsProject.instance().aboutToBeCleared.connect(self._let_go)
         QgsProject.instance().layersWillBeRemoved.connect(self._layers_going)
 
+    def _aim(self, pose):
+        self.item.setCameraPose(self.projection.camera_pose(pose, self.map_settings.origin()))
+
     def _quiet_ground(self):
         """QGIS paints the map on the ground again when any layer changes, which took most of
         the time. Our layers change for each picture and are not on the ground, so nobody
@@ -166,10 +169,11 @@ class FrameSource3D:
                 self._set_line(self.route, [here] + self.line[count:], "#ffffff", 3)
         # QGIS drops the last picture's meshes only when it gets to its waiting deletions.
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        self.item.setCameraPose(self.projection.camera_pose(pose, self.map_settings.origin()))
+        self._aim(pose)
         image = self.exporter.renderPageToImage(0)
         if not self.ground_is_quiet:
             self._quiet_ground()
+            self._aim(pose)  # QGIS may have moved the origin of the scene to the camera
             image = self.exporter.renderPageToImage(0)  # the very first one has no shadows
         if image.isNull():
             raise encode.EncodeError("QGIS could not draw the 3D scene.")

@@ -19,8 +19,9 @@ about=Pick a line layer, open a GPX track or plan a flight with a few clicks, an
 	AUTHORS: Suhail Khan (ksuhail55555@gmail.com), Tooba Iftikhar (toobaiftikhar383@gmail.com) and Anurag Sharma.
 	
 	The route engine and the three aircraft are ported from the Route Animation tool of GeoLibre by Qiusheng Wu (MIT License, https://github.com/opengeos/GeoLibre). This plugin is not affiliated with GeoLibre.
-version=0.2.2
+version=0.2.3
 changelog=
+	0.2.3 Fixes the first picture of 3D videos in QGIS 3.44, which was seen from the wrong place.
 	0.2.2 Fixes videos with online terrain, sun and shadows that had no ground in QGIS 3.42 and later, and a possible crash of QGIS 3.38 when the 3D window is closed while it loads. A moving sun no longer makes saving slower.
 	0.2.1 Saving a 3D video is several times faster in QGIS 3. Fixes videos that became too bright with a moving sun, and shadows that were missing in QGIS 3.34 to 3.40 and grainy in 3.44.
 	0.2.0 Works from QGIS 3.34 on. The live 3D window needs QGIS 3.36; saving 3D videos works in all. Fixes background maps that stayed empty in QGIS 3, heights and ground that did not fit together in Web Mercator projects, and crashes while online terrain loads or when a project opens while the 3D view is open. Finds an FFmpeg that WinGet installed.

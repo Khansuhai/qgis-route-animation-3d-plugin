@@ -105,6 +105,8 @@ class View3D(QObject):
             return
         self._closing = True  # the camera stands still, or there is always more to load
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        text = self.tr("The 3D window closes as soon as its map has loaded.")
+        self.iface.statusBarIface().showMessage(text, CLOSE_SECONDS * 1000)
         loop, until = QEventLoop(), time.monotonic() + CLOSE_SECONDS
         try:
             while time.monotonic() < until and self.canvas is not None:
@@ -117,6 +119,7 @@ class View3D(QObject):
                 loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         finally:
             QApplication.restoreOverrideCursor()
+            self.iface.statusBarIface().clearMessage()
             self._closing = False
 
     def _stop_terrain(self):

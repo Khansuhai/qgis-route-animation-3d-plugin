@@ -143,6 +143,13 @@ def brightness(image):
     return sum(spots) / len(spots)
 
 
+def difference(one, other):
+    """How much two pictures differ: 0 for the same, 255 at most."""
+    spots = [(x, y) for x in range(0, one.width(), 8) for y in range(0, one.height(), 8)]
+    pairs = ((one.pixelColor(*spot), other.pixelColor(*spot)) for spot in spots)
+    return sum(abs(a.lightness() - b.lightness()) for a, b in pairs) / len(spots)
+
+
 def off_center(image):
     """How far the middle of the green things is from that of the picture, in heights of it."""
     rgb = pixels(image)
@@ -401,6 +408,11 @@ def main():
         check("the light is steady %s %s" % (name, [round(b) for b in bright]), steady)
         check("the last picture is like a first one, " + name, abs(bright[-1] - last) < 0.03 * last)
     c.set(sun=False, shadows=True)
+    c.flight.progress = 0.0
+    source = export.FrameSource3D(c.flight, c.model, (320, 180), tiles)
+    first, second = (source.frame(c.flight.state())[0] for _ in range(2))
+    source.close()
+    check("the first picture is seen from the right place", difference(first, second) < 3)
     c.flight.progress = 0.5
     if LIVE_3D:
         c.set(exaggeration=1.0)
