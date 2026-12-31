@@ -396,6 +396,7 @@ def main():
         last = brightness(fresh.frame(c.flight.state())[0])
         fresh.close()
         name = "with shadows" if shadows else "without shadows"
+        check("the ground is there " + name, is_map(images[-1]) > 0.3)
         steady = max(bright) - min(bright) < 0.08 * max(bright)
         check("the light is steady %s %s" % (name, [round(b) for b in bright]), steady)
         check("the last picture is like a first one, " + name, abs(bright[-1] - last) < 0.03 * last)

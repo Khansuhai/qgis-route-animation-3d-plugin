@@ -9,9 +9,10 @@ instead, and the transform of each mesh in the scene is set to where it belongs.
 import time
 
 import numpy as np
+from qgis._3d import Qgs3DMapScene
 from qgis.core import QgsProject, QgsRectangle
 from qgis.PyQt import sip
-from qgis.PyQt.QtCore import QEvent, QObject, QTimer, pyqtSignal
+from qgis.PyQt.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import QMatrix4x4
 from qgis.PyQt.QtWidgets import QApplication, QDialog, QDockWidget
 
@@ -23,6 +24,7 @@ NAME = "Route Animation 3D"
 # from the place where it was loaded.
 REACH_DOWN, REACH_UP = -12000.0, 60000.0
 KEEP_SECONDS = 60  # how long a replaced layer is kept
+CLOSE_SECONDS = 15  # how long a closing window may take to finish loading
 
 
 class _Item:
@@ -51,7 +53,7 @@ class View3D(QObject):
         self._old = []
         self.model = None
         self.home = np.zeros(3)
-        self._busy = False
+        self._busy = self._closing = False
         self._look = self._light = None
         self._track = self._settings = None
         self._relink = QTimer(self)
@@ -91,10 +93,31 @@ class View3D(QObject):
 
     def eventFilter(self, _watched, event):
         if event.type() == QEvent.Type.Close:
+            self._finish_loading()
             self._stop_terrain()
         elif event.type() == QEvent.Type.ParentChange and self.canvas is not None:
             QTimer.singleShot(0, self._watch_window)
         return False
+
+    def _finish_loading(self):
+        """Closing a window that still loads its ground crashed QGIS 3.38 now and then."""
+        if self.canvas is None or sip.isdeleted(self.canvas) or self._closing:
+            return
+        self._closing = True  # the camera stands still, or there is always more to load
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        loop, until = QEventLoop(), time.monotonic() + CLOSE_SECONDS
+        try:
+            while time.monotonic() < until and self.canvas is not None:
+                if sip.isdeleted(self.canvas):
+                    break
+                state = self.canvas.scene().sceneState()
+                if state == Qgs3DMapScene.SceneState.Ready:
+                    break
+                QTimer.singleShot(20, loop.quit)
+                loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+        finally:
+            QApplication.restoreOverrideCursor()
+            self._closing = False
 
     def _stop_terrain(self):
         """QGIS crashes when a 3D view goes away, or gets another extent or terrain, while
@@ -104,6 +127,7 @@ class View3D(QObject):
             self.canvas.mapSettings().setTerrainRenderingEnabled(False)
 
     def close(self):
+        self._finish_loading()
         if self.canvas is not None:
             self._stop_terrain()
             self._forget()
@@ -275,7 +299,7 @@ class View3D(QObject):
 
     def show(self, flight, state):
         """Move everything to where it is now."""
-        if self.canvas is None or self.projection is None:
+        if self.canvas is None or self.projection is None or self._closing:
             return
         map_settings = self.canvas.mapSettings()
         # Another terrain comes with the next build, which also has the new scale.

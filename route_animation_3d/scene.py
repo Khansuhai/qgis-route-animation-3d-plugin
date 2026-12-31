@@ -297,7 +297,7 @@ def light_settings(sun, live=False):
     sun_share, fill_share = (0.72, 0.25) if _gamma() else (0.55, 0.42)
     # QGIS counts lights twice when they are set in a scene that is already there.
     twice = 0.5 if live else 1.0
-    fill.setIntensity(twice * fill_share * min(1.0, 0.25 + strength * 0.75))
+    fill.setIntensity(twice * fill_share * min(1.0, 0.5 + strength * 0.5))
     light.setIntensity(twice * strength * (sun_share if sun else 1.0))
     return [light, fill], _sky_color(sky if sun else DEFAULT_SKY)
 
@@ -344,13 +344,13 @@ def export_settings(settings, track, projection, layers, sun):
     # Old scenes do not count the height of the origin for the terrain.
     base = 0.0 if old3d.Y_UP else track.heights[0] * projection.up
     out.setOrigin(QgsVector3D(middle.x(), middle.y(), base))
-    apply_look(out, settings, projection, sun)
     if sun is not None and settings["shadows"]:
+        # Before the terrain: QGIS would look for its layer in the open project.
         reach = 4 * camera.zoom_to_distance(settings["follow_zoom"], track.at(0)[0][1])
         _enable_shadows(out, max(1500.0, min(12000.0, reach)) * projection.unit)
         out.setPathResolver(project.pathResolver())
         out.setMapThemeCollection(project.mapThemeCollection())
-        set_terrain(out, settings, projection)
+    apply_look(out, settings, projection, sun)
     out.setLayers(layers)
     return out
 

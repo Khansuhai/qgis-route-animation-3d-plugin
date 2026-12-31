@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+- Fixed: in QGIS 3.42 and later a video with online terrain, sun and shadows had no ground.
+- A sun that moves during the flight no longer makes saving slower.
+- Evenings are less dark.
+- The 3D window finishes loading before it closes, because closing it earlier could crash QGIS 3.38.
+
 ## 0.2.1
 
 - Saving a 3D video is several times faster in QGIS 3. The plugin no longer makes QGIS paint the

@@ -27,7 +27,6 @@ from .core import camera
 from .core.geometry import destination
 
 LAYOUT_DPI = 96
-SUN_STEP = 0.25  # degrees that the sun moves before the shadows are made again
 
 
 def fly_through_crs(project_crs):
@@ -65,7 +64,6 @@ class FrameSource3D:
         self.lift = lift
         if settings["route_line"]:
             self._set_line(self.route, self.line, "#ffffff", 3)
-        self.map_layers = list(map_layers)
         self.layout = QgsPrintLayout(QgsProject.instance())
         self.layout.initializeDefaults()
         self.layout.renderContext().setDpi(LAYOUT_DPI)
@@ -77,27 +75,19 @@ class FrameSource3D:
         self.item.attemptResize(QgsLayoutSize(*size, pixels))
         self.item.setFrameEnabled(False)
         self.item.setBackgroundEnabled(True)
-        self._new_scene(flight.state().sun)
+        self.sun = flight.state().sun
+        self.map_settings = scene.export_settings(
+            settings, track, self.projection, self.layers + list(map_layers), self.sun
+        )
+        self.item.setBackgroundColor(scene.light_settings(self.sun)[1])
+        self.item.setMapSettings(self.map_settings)
+        self.ground_is_quiet = False
         self.exporter = QgsLayoutExporter(self.layout)
         self.free_pose = None
         self.lost = False
         self.used = {layer.id() for layer in map_layers} | {settings["terrain_layer"]}
         QgsProject.instance().aboutToBeCleared.connect(self._let_go)
         QgsProject.instance().layersWillBeRemoved.connect(self._layers_going)
-
-    def _new_scene(self, sun):
-        """The item keeps its scene from picture to picture until it gets other settings."""
-        self.map_settings = scene.export_settings(
-            self.flight.settings,
-            self.flight.track,
-            self.projection,
-            self.layers + self.map_layers,
-            sun,
-        )
-        self.item.setBackgroundColor(scene.light_settings(sun)[1])
-        self.item.setMapSettings(self.map_settings)
-        self.sun = sun
-        self.ground_is_quiet = False
 
     def _quiet_ground(self):
         """QGIS paints the map on the ground again when any layer changes, which took most of
@@ -122,13 +112,7 @@ class FrameSource3D:
             self.map_settings.setTerrainRenderingEnabled(False)
 
     def _move_sun(self, sun):
-        if sun == self.sun:
-            return
-        if self.flight.settings["shadows"]:
-            # QGIS loses the shadows when the lights of a scene change, so it needs a new one.
-            if max(abs(a - b) for a, b in zip(sun, self.sun)) >= SUN_STEP:
-                self._new_scene(sun)
-        else:
+        if sun != self.sun:
             lights, sky = scene.light_settings(sun, live=self.ground_is_quiet)
             self.map_settings.setLightSources(lights)
             self.item.setBackgroundColor(sky)
@@ -186,6 +170,7 @@ class FrameSource3D:
         image = self.exporter.renderPageToImage(0)
         if not self.ground_is_quiet:
             self._quiet_ground()
+            image = self.exporter.renderPageToImage(0)  # the very first one has no shadows
         if image.isNull():
             raise encode.EncodeError("QGIS could not draw the 3D scene.")
         width, height = self.size

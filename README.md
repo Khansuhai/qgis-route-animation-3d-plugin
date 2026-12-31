@@ -54,8 +54,7 @@ There is a [feature by feature comparison with GeoLibre](docs/geolibre.md), wher
   the panel. AVI and PNG need nothing. A PowerPoint slide made without FFmpeg holds an AVI video,
   which only PowerPoint for Windows plays.
 - Saving a 3D video takes longer than playing it, because each picture waits until the terrain is
-  sharp. The panel shows the time left. A sun that moves during the flight makes it slower when
-  shadows are on; without shadows it makes no difference.
+  sharp. On a laptop, 9 seconds of 720p took about 30 seconds. The panel shows the time left.
 - You see shadows only in the saved video. QGIS gives plugins no way to turn them on in its 3D window.
 
 ## Background maps
