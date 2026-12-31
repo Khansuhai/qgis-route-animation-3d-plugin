@@ -11,6 +11,8 @@ target = ROOT / "dist" / (NAME + ".zip")
 target.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
     for path in sorted((ROOT / NAME).rglob("*")):
-        if path.is_file() and path.suffix not in SKIP and "__pycache__" not in path.parts:
-            archive.write(path, path.relative_to(ROOT).as_posix())
+        name = path.relative_to(ROOT)
+        hidden = any(part.startswith((".", "__pycache__")) for part in name.parts)
+        if path.is_file() and path.suffix not in SKIP and not hidden:
+            archive.write(path, name.as_posix())
 print(target, target.stat().st_size // 1024, "KB")
