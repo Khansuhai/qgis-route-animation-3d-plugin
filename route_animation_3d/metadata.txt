@@ -21,7 +21,7 @@ changelog=
 	0.1.1 Security: map keys go to the encrypted password store of QGIS and no longer into projects; a project cannot load a model from a server without asking; damaged or huge models are refused. Fixes a crash of QGIS 4 when the 3D view is rebuilt quickly.
 	0.1.0 First version.
 author=Suhail Khan
-email=Khansuhai@users.noreply.github.com
+email=ksuhail55555@gmail.com
 homepage=https://github.com/Khansuhai/qgis-route-animation-3d-plugin
 repository=https://github.com/Khansuhai/qgis-route-animation-3d-plugin
 tracker=https://github.com/Khansuhai/qgis-route-animation-3d-plugin/issues
