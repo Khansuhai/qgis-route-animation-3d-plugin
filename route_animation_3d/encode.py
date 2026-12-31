@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Turns pictures into a file: MP4 through FFmpeg, AVI, PNG files or a PowerPoint slide."""
 
 import os
@@ -25,11 +27,17 @@ class EncodeError(Exception):
     """The file could not be written. The message says why."""
 
 
+def _on_path(name):
+    """Like shutil.which, which on Windows also takes a program from the current folder."""
+    folders = (f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep))
+    return [os.path.join(folder, name) for folder in folders]
+
+
 def find_ffmpeg():
     """Path of FFmpeg: the one chosen in the panel, on the PATH, or in a usual place."""
     name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
     chosen = QgsSettings().value(FFMPEG_KEY, "", str)
-    places = [chosen, shutil.which("ffmpeg") or ""]
+    places = [chosen, *_on_path(name)]
     places.append(os.path.join(QgsApplication.prefixPath(), "..", "..", "bin", name))
     if os.name == "nt":
         local = os.environ.get("LOCALAPPDATA", "")
@@ -37,11 +45,10 @@ def find_ffmpeg():
         places += [
             os.path.join(local, "Microsoft", "WinGet", "Links", name),
             os.path.join(programs, "ffmpeg", "bin", name),
-            os.path.join("C:\\", "ffmpeg", "bin", name),
         ]
     else:
         places += ["/usr/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/opt/homebrew/bin/ffmpeg"]
-    return next((os.path.normpath(p) for p in places if p and os.path.isfile(p)), "")
+    return next((os.path.normpath(p) for p in places if os.path.isabs(p) and os.path.isfile(p)), "")
 
 
 def _run(program, arguments, milliseconds=15000):
@@ -141,6 +148,8 @@ class PngEncoder:
     def __init__(self, path, *_):
         self.base = os.path.splitext(path)[0]
         self.count = 0
+        if os.path.exists(self.base + "_00001.png"):
+            raise EncodeError("This folder already has pictures with that name. Choose another.")
 
     def write(self, image):
         self.count += 1

@@ -51,8 +51,17 @@ it to Web Mercator.
 | Google satellite, with or without names | your Google Map Tiles API key | **no**, Google does not allow it |
 
 You can use any other layer as the background. The credits of the maps above are written on the video.
-Your keys stay on your computer, but a layer that uses a key has it in its address. Do not share a
-project with such a layer.
+Your keys are kept in the encrypted password store of QGIS and are not written into projects.
+
+## Safety
+
+- There is no tracking. The plugin contacts only the map, terrain and place name services it lists, and
+  they see the area you look at, as with any online map.
+- A project from somebody else cannot make it load a model from a web or network address: it asks first.
+- Models are read as plain data with limits on size. Nothing in a file is ever run.
+- FFmpeg is started directly, without a command shell, and never from the current folder.
+
+Found a problem? Please open an issue.
 
 ## Development
 
@@ -72,7 +81,9 @@ qgis --code tests/qgis_check.py
 
 ## Licence and thanks
 
-GNU General Public License, version 2 or later. See [LICENSE](LICENSE).
+Copyright (C) 2026 Suhail Khan. GNU General Public License, version 2 or later. See
+[LICENSE](LICENSE). You may use, change and share it if you keep the copyright and credits and share
+your version under the same licence.
 
 The route engine and the plane, helicopter and drone are ported from the Route Animation tool of
 [GeoLibre](https://github.com/opengeos/GeoLibre), Copyright (c) 2026 Qiusheng Wu, MIT License. Its

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Opens a GPX file as a line layer. QGIS reads the file, so the project finds it again."""
 
 import os

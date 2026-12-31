@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Heights of the ground, from a raster layer or from the public terrain tiles."""
 
 import math

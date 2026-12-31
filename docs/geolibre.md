@@ -19,7 +19,7 @@ does not allow it.
 | Soft change from one view to the next | Same | |
 | Marker: 3D aircraft, arrow, point, none | Same | |
 | Drone, plane, helicopter | Same | The same models |
-| Custom `.glb` or `.gltf`, file or link | Different | Colours are shown, textures are not. Compressed models (Draco, Meshopt) are refused with a message |
+| Custom `.glb` or `.gltf`, file or link | Different | Links must be https. Colours are shown, textures are not. Compressed models (Draco, Meshopt) are refused with a message |
 | Rotors that spin only while playing | Same | |
 | Size, nose direction, bank in turns | Same | |
 | Trail and its colour | Same | |

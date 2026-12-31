@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Qiusheng Wu (parts from GeoLibre, MIT License)
+# SPDX-License-Identifier: GPL-2.0-or-later AND MIT
 """Views of the follow camera and the attitude of the aircraft.
 
 Ported from GeoLibre (MIT, Copyright (c) 2026 Qiusheng Wu):

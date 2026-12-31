@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Background maps. Each entry follows the terms of its provider and shows its credit.
 
 Google and Esri satellite pictures need the user's own key: both only allow their tiles
@@ -7,7 +9,14 @@ through a keyed service. There is no hidden address in this list.
 import json
 from collections import namedtuple
 
-from qgis.core import QgsNetworkAccessManager, QgsProject, QgsRasterLayer
+from qgis.core import (
+    QgsApplication,
+    QgsAuthMethodConfig,
+    QgsNetworkAccessManager,
+    QgsProject,
+    QgsRasterLayer,
+    QgsSettings,
+)
 from qgis.PyQt.QtCore import QByteArray, QUrl
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
@@ -28,12 +37,16 @@ _NAMES = Tiles(
     OSM + ", overlay by EOX",
 )
 _USGS = "https://basemap.nationalmap.gov/arcgis/rest/services/%s/MapServer/tile/{z}/{y}/{x}"
-_ESRI = (
-    "https://ibasemaps-api.arcgis.com/arcgis/rest/services/%s/MapServer/tile/{z}/{y}/{x}?token=%s"
-)
+_ESRI = "https://ibasemaps-api.arcgis.com/arcgis/rest/services/%s/MapServer/tile/{z}/{y}/{x}"
 ESRI_CREDIT = "Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community"
 GOOGLE_CREDIT = "Google Maps"
-GOOGLE_SESSION = "https://tile.googleapis.com/v1/createSession?key="
+GOOGLE_SESSION = "https://tile.googleapis.com/v1/createSession"
+# How QGIS sends each key: in a header, so it is in no address and in no project file.
+KEY_METHODS = {
+    "google": ("APIHeader", "X-Goog-Api-Key", "Google Map Tiles key"),
+    "esri": ("EsriToken", "token", "ArcGIS key"),
+}
+SETTINGS = "route_animation_3d/"
 
 BASEMAPS = (
     Basemap(
@@ -89,15 +102,20 @@ def by_key(key):
 
 
 def add_basemap(key, api_key, done, failed):
-    """Add the layers of a background map to the bottom of the project."""
+    """Add the layers of a background map to the bottom of the project.
+
+    An empty key means the one that was saved before.
+    """
     basemap = by_key(key)
-    if basemap.key_kind and not api_key:
+    if basemap.key_kind and not api_key and not has_key(basemap.key_kind):
         failed("This map needs your own key.")
-    elif basemap.key_kind == "google":
-        _google_session(basemap, api_key, done, failed)
+        return
+    login = _login(basemap.key_kind, api_key) if basemap.key_kind else ""
+    if basemap.key_kind == "google":
+        _google_session(basemap, login, done, failed)
     elif basemap.key_kind == "esri":
-        url = _ESRI % ("World_Imagery", _quoted(api_key))
-        done(_add([Tiles("Esri World Imagery", url, 19, ESRI_CREDIT)]))
+        url = _ESRI % "World_Imagery"
+        done(_add([Tiles("Esri World Imagery", url, 19, ESRI_CREDIT)], login))
     else:
         done(_add(basemap.layers))
 
@@ -106,11 +124,40 @@ def _quoted(text):
     return bytes(QUrl.toPercentEncoding(text)).decode("ascii")
 
 
-def _add(tiles):
+def has_key(kind):
+    login = QgsSettings().value(SETTINGS + "login_" + kind, "", str)
+    return bool(login) and login in QgsApplication.authManager().configIds()
+
+
+def _login(kind, api_key):
+    """Keep the key in the encrypted store of QGIS. Returns its id there."""
+    manager, name = QgsApplication.authManager(), SETTINGS + "login_" + kind
+    login = QgsSettings().value(name, "", str) if has_key(kind) else ""
+    if not api_key:
+        return login
+    method, field, title = KEY_METHODS[kind]
+    config = QgsAuthMethodConfig(method)
+    config.setName("Route Animation 3D: " + title)
+    config.setConfig(field, api_key)
+    if login:
+        config.setId(login)
+        kept = manager.updateAuthenticationConfig(config)
+    else:
+        kept = manager.storeAuthenticationConfig(config)
+        kept = kept[0] if isinstance(kept, tuple) else kept
+    if not kept or not config.id():
+        raise BasemapError("The key was not saved, because the QGIS password store is locked.")
+    QgsSettings().setValue(name, config.id())
+    return config.id()
+
+
+def _add(tiles, login=""):
     project = QgsProject.instance()
     root, out = project.layerTreeRoot(), []
     for tile in tiles:
         source = "type=xyz&url=%s&zmin=0&zmax=%d" % (_quoted(tile.url), tile.zoom)
+        if login:
+            source += "&authcfg=" + login
         layer = QgsRasterLayer(source, tile.name, "wms")
         if not layer.isValid():
             raise BasemapError("QGIS could not open " + tile.name)
@@ -122,13 +169,15 @@ def _add(tiles):
     return out
 
 
-def _google_session(basemap, api_key, done, failed):
+def _google_session(basemap, login, done, failed):
     """Google's Map Tiles API gives out a session first."""
     body = {"mapType": "satellite", "language": "en-US", "region": "US"}
     if basemap.key == "google_names":
         body["layerTypes"] = ["layerRoadmap"]
-    request = QNetworkRequest(QUrl(GOOGLE_SESSION + _quoted(api_key)))
+    request = QNetworkRequest(QUrl(GOOGLE_SESSION))
     request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
+    if not QgsApplication.authManager().updateNetworkRequest(request, login):
+        raise BasemapError("The key could not be read, because the QGIS password store is locked.")
     reply = QgsNetworkAccessManager.instance().post(
         request, QByteArray(json.dumps(body).encode("utf-8"))
     )
@@ -141,16 +190,21 @@ def _google_session(basemap, api_key, done, failed):
             answer = json.loads(data)
         except ValueError:
             answer = {}
+        if not isinstance(answer, dict):
+            answer = {}
         session = answer.get("session")
         if not ok or not session:
-            detail = answer.get("error") or {}
-            failed("Google refused the key. " + str(detail.get("message", "")))
+            detail = answer.get("error")
+            detail = detail.get("message", "") if isinstance(detail, dict) else ""
+            failed("Google refused the key. " + str(detail))
             return
-        url = "https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=%s&key=%s" % (
-            _quoted(session),
-            _quoted(api_key),
-        )
-        done(_add([Tiles(basemap.name, url, 21, GOOGLE_CREDIT)]))
+        url = "https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=" + _quoted(str(session))
+        try:
+            layers = _add([Tiles(basemap.name, url, 21, GOOGLE_CREDIT)], login)
+        except BasemapError as error:
+            failed(str(error))
+            return
+        done(layers)
 
     reply.finished.connect(finish)
 

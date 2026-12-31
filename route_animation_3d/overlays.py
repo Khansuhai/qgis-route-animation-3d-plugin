@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """What is painted over the picture: title, credit, height profile and place names."""
 
 from collections import namedtuple

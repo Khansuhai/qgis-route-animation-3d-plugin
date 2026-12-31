@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Two file writers that need no other program: AVI with JPEG frames, and PowerPoint."""
 
 import struct
@@ -160,6 +162,7 @@ def write_pptx(path, video_path, poster_jpeg, width, height, title=""):
     scale = min(slide_w / width, slide_h / height)
     w, h = int(width * scale), int(height * scale)
     x, y = (slide_w - w) // 2, (slide_h - h) // 2
+    title = "".join(c for c in title if c.isprintable())  # XML allows no control characters
     name = escape(title or "Route animation", {'"': "&quot;"})
     extension = video_path.rsplit(".", 1)[-1].lower()
     mime = {"mp4": "video/mp4", "avi": "video/x-msvideo"}[extension]

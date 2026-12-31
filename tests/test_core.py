@@ -1,10 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Maths of the plugin. Needs numpy and pytest, not QGIS."""
 
+import json
 import math
 import os
 import struct
 import sys
 import zipfile
+from xml.etree import ElementTree
 
 import numpy as np
 import pytest
@@ -255,3 +259,27 @@ def test_pptx_parts_all_exist(tmp_path):
     assert "ppt/media/video1.mp4" in names and "[Content_Types].xml" in names
     assert "A &amp; B" in slide and "<title>" not in slide
     assert "../media/video1.mp4" in links
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        [],
+        {"nodes": ["x"]},
+        {"nodes": [{"children": [1], "mesh": 0}, {"children": [0]}], "meshes": []},
+        {"accessors": [{"bufferView": 0, "componentType": 5126, "type": "VEC3", "count": 10**9}],
+         "bufferViews": [{"buffer": 0}], "buffers": [{"uri": "data:,AAAA"}],
+         "nodes": [{"mesh": 0}], "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}]},
+    ],
+)  # fmt: skip
+def test_hostile_models_are_refused(document):
+    with pytest.raises(models.ModelError):
+        models.load_gltf(json.dumps(document).encode())
+
+
+def test_slide_title_cannot_break_the_file(tmp_path):
+    video = tmp_path / "v.avi"
+    video.write_bytes(b"x")
+    containers.write_pptx(str(tmp_path / "a.pptx"), str(video), b"x", 16, 9, '\x01"><&\x0b')
+    with zipfile.ZipFile(tmp_path / "a.pptx") as slide:
+        ElementTree.fromstring(slide.read("ppt/slides/slide1.xml"))

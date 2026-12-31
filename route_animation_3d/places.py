@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Names along the route, from a point layer or from OpenStreetMap."""
 
 import json
@@ -122,7 +124,7 @@ def download(track, reach, done, failed):
             return
         try:
             found = parse_overpass(data)
-        except ValueError:
+        except (AttributeError, TypeError, ValueError):
             failed("OpenStreetMap is busy. Try again in a minute.")
             return
         if not found:

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Route Animation 3D for QGIS.
 
 Copyright (C) 2026 Suhail Khan. GNU General Public License, version 2 or later.

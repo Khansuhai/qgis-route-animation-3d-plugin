@@ -1,10 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The panel. Every control shows one setting and changes it through the controller."""
 
+import html
 import math
 import os
 import time
 
-from qgis.core import QgsApplication, QgsMapLayerProxyModel, QgsProject, QgsSettings
+from qgis.core import Qgis, QgsApplication, QgsMapLayerProxyModel, QgsProject, QgsSettings
 from qgis.gui import (
     QgsCollapsibleGroupBoxBasic,
     QgsColorButton,
@@ -43,7 +46,6 @@ from .core.settings import FRAME_RATES
 from .overlays import _format_distance, visible_places
 from .plan_tool import PlanTool
 
-KEYS = "route_animation_3d/keys/"
 FFMPEG_PAGE = "https://ffmpeg.org/download.html"
 SLIDER_STEPS = 1000
 
@@ -184,6 +186,8 @@ class Panel(QgsDockWidget):
         controller.playing_changed.connect(self.show_playing)
         controller.view3d_changed.connect(self.view_button.setChecked)
         controller.message.connect(self.say)
+        controller.model_asked.connect(self.ask_model)
+        QgsSettings().remove("route_animation_3d/keys")  # version 0.1.0 kept them as plain text
         controller.export_progress.connect(self.show_export)
         controller.export_ended.connect(self.export_ended)
         self.show_settings()
@@ -316,6 +320,7 @@ class Panel(QgsDockWidget):
         self.strip = ProfileStrip(self.controller)
         column.addWidget(self.strip)
         self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)  # it shows names from the data
         self.status.setWordWrap(True)
         column.addWidget(self.status)
         self.column.addWidget(top)
@@ -786,11 +791,21 @@ class Panel(QgsDockWidget):
         self.ffmpeg_note.setText(note)
 
     def say(self, text, problem=False):
-        bar = self.iface.messageBar()
+        bar, text = self.iface.messageBar(), html.escape(text)
         if problem:
             bar.pushWarning(self.tr("Route Animation 3D"), text)
         else:
             bar.pushInfo(self.tr("Route Animation 3D"), text)
+
+    def ask_model(self, path):
+        bar = self.iface.messageBar()
+        text = self.tr("This project wants to load an aircraft from %s") % path
+        item = bar.createMessage(self.tr("Route Animation 3D"), html.escape(text))
+        button = QPushButton(self.tr("Load it"))
+        button.clicked.connect(lambda: self.controller.load_model_anyway(path))
+        button.clicked.connect(lambda: bar.popWidget(item))
+        item.layout().addWidget(button)
+        bar.pushWidget(item, Qgis.MessageLevel.Warning)
 
     # -- actions ------------------------------------------------------------------
 
@@ -864,22 +879,19 @@ class Panel(QgsDockWidget):
         key = ""
         if basemap.key_kind:
             name = "Google Map Tiles API" if basemap.key_kind == "google" else "ArcGIS"
-            saved = QgsSettings().value(KEYS + basemap.key_kind, "", str)
-            key, ok = QInputDialog.getText(
-                self,
-                basemap.name,
-                self.tr(
-                    "Your %s key. It is kept on this computer, and it is part of the layer, so "
-                    "do not share a project that has this layer."
-                )
-                % name,
-                QLineEdit.EchoMode.Password,
-                saved,
+            saved = basemaps.has_key(basemap.key_kind)
+            text = self.tr(
+                "Your %s key. QGIS keeps it in its encrypted password store, and may ask you for "
+                "the master password of that store. The key is not written into your project."
             )
-            if not ok or not key.strip():
+            if saved:
+                text += "\n" + self.tr("Leave this empty to use the key you saved before.")
+            key, ok = QInputDialog.getText(
+                self, basemap.name, text % name, QLineEdit.EchoMode.Password
+            )
+            if not ok or not (key.strip() or saved):
                 return
             key = key.strip()
-            QgsSettings().setValue(KEYS + basemap.key_kind, key)
         try:
             basemaps.add_basemap(
                 basemap.key,
@@ -936,7 +948,7 @@ class Panel(QgsDockWidget):
             self.iface.messageBar().pushSuccess(
                 self.tr("Route Animation 3D"),
                 self.tr('Saved %s. <a href="%s">Open folder</a>')
-                % (os.path.basename(path), folder),
+                % (html.escape(os.path.basename(path)), html.escape(folder)),
             )
         elif problem:
             self.say(problem, True)

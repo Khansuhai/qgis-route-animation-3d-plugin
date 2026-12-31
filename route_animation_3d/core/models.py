@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Qiusheng Wu (parts from GeoLibre, MIT License)
+# SPDX-License-Identifier: GPL-2.0-or-later AND MIT
 """Aircraft and marker meshes: a small glTF 2.0 reader and two generated markers.
 
 A `Model` is a list of parts. A part is a rigid group of triangles that moves as
@@ -127,6 +130,7 @@ def _trs(t, r, s):
 _TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 _SIZES = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 MAX_TRIANGLES = 200000
+MAX_BYTES = 64 * 1024 * 1024
 
 
 def load_gltf(data, read_file=None):
@@ -135,11 +139,16 @@ def load_gltf(data, read_file=None):
         return _load_gltf(data, read_file)
     except ModelError:
         raise
-    except (KeyError, IndexError, ValueError, TypeError, struct.error, RecursionError) as error:
+    except (
+        ArithmeticError, AttributeError, LookupError, MemoryError, RecursionError,
+        TypeError, ValueError, struct.error,
+    ) as error:  # fmt: skip
         raise ModelError("The model file is damaged or not glTF 2.0.") from error
 
 
 def _load_gltf(data, read_file):
+    if len(data) > MAX_BYTES:
+        raise ModelError("The model file is too large.")
     binary = None
     if data[:4] == b"glTF":
         length = struct.unpack("<I", data[12:16])[0]
@@ -177,6 +186,8 @@ def _load_gltf(data, read_file):
         dtype = np.dtype(_TYPES[accessor["componentType"]])
         width = _SIZES[accessor["type"]]
         count = accessor["count"]
+        if count > MAX_TRIANGLES * 3:
+            raise ModelError("The model has too many points.")
         start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
         stride = view.get("byteStride") or dtype.itemsize * width
         out = np.ndarray(
@@ -240,6 +251,8 @@ def _load_gltf(data, read_file):
                 points = points[read(primitive["indices"])[:, 0]]
             points = points[: len(points) // 3 * 3].reshape(-1, 3, 3)
             total += len(points)
+            if total > MAX_TRIANGLES:
+                raise ModelError("The model has more than %d triangles." % MAX_TRIANGLES)
             key = primitive.get("material", len(materials) - 1)
             old = triangles.get(key)
             triangles[key] = points if old is None else np.concatenate([old, points])
@@ -247,9 +260,10 @@ def _load_gltf(data, read_file):
             parts.append(Part(i, triangles))
     if not parts:
         raise ModelError("The model has no triangles.")
-    if total > MAX_TRIANGLES:
-        raise ModelError("The model has %d triangles. The most is %d." % (total, MAX_TRIANGLES))
-    return Model(parts, materials, nodes, animation, duration)
+    model = Model(parts, materials, nodes, animation, duration)
+    if not np.isfinite(model.points).all():
+        raise ModelError("The model file is damaged.")
+    return model
 
 
 def arrow_model():

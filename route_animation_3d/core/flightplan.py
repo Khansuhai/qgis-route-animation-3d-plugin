@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Qiusheng Wu (parts from GeoLibre, MIT License)
+# SPDX-License-Identifier: GPL-2.0-or-later AND MIT
 """Planned flights: great-circle legs and smooth height profiles.
 
 Ported from GeoLibre (MIT, Copyright (c) 2026 Qiusheng Wu):

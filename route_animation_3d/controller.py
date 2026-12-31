@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Keeps the route, the settings, the clock and the views together. Has no widgets."""
 
 import json
@@ -14,6 +16,7 @@ from qgis.core import (
     QgsNetworkAccessManager,
     QgsPoint,
     QgsProject,
+    QgsSettings,
     QgsVectorLayer,
     QgsWkbTypes,
 )
@@ -30,6 +33,7 @@ from .ground import TILE_CREDIT, Ground
 from .view3d import View3D
 
 SCOPE = "RouteAnimation3D"
+MODELS_KEY = "route_animation_3d/models"
 PLAN_PROPERTY = "route_animation_3d/plan"
 PLAN_NAME = "Flight plan"
 MODEL_FOLDER = os.path.join(os.path.dirname(__file__), "models")
@@ -67,12 +71,27 @@ def _on_the_ground(heights, ground):
     return bool(off) and off[len(off) // 2] < 60
 
 
+def is_remote(path):
+    """A web link, or a Windows share such as \\\\server\\folder."""
+    return path.lower().startswith(("https://", "http://")) or path.replace("/", "\\").startswith(
+        "\\\\"
+    )
+
+
+def read_model(path):
+    if not os.path.isfile(path) or os.path.getsize(path) > models.MAX_BYTES:
+        raise OSError("Not a file, or too large.")
+    with open(path, "rb") as file:
+        return file.read()
+
+
 class Controller(QObject):
     settings_changed = pyqtSignal()
     track_changed = pyqtSignal()
     ticked = pyqtSignal(object)
     playing_changed = pyqtSignal(bool)
     view3d_changed = pyqtSignal(bool)
+    model_asked = pyqtSignal(str)  # a project wants a model from a server
     message = pyqtSignal(str, bool)  # text, is a problem
     export_progress = pyqtSignal(int, int)
     export_ended = pyqtSignal(str, str)  # path, problem
@@ -151,6 +170,8 @@ class Controller(QObject):
         """Change settings and redo only what depends on them."""
         old = self.settings
         merged = {**old, **changes}
+        if is_remote(changes.get("model_path", "").strip()):
+            self.allow_model(changes["model_path"])
         if {"aircraft", "marker"} & set(changes) and "speed" not in changes:
             # An aircraft brings its own speed, unless the user has picked one.
             speed = flightplan.AIRCRAFT_SPEED_MPS.get(merged["aircraft"])
@@ -451,9 +472,34 @@ class Controller(QObject):
             if s["model_path"].strip():
                 self._load_custom(s["model_path"].strip(), self._model_request)
 
+    def allow_model(self, path):
+        """The user wants this model, so its server may be contacted, now and later."""
+        path = path.strip()
+        known = [p for p in QgsSettings().value(MODELS_KEY, [], list) if p != path]
+        QgsSettings().setValue(MODELS_KEY, [path, *known][:50])
+
+    def load_model_anyway(self, path):
+        self.allow_model(path)
+        self._load_model()
+
     def _load_custom(self, path, request):
-        if path.lower().startswith(("https://", "http://")):
-            reply = QgsNetworkAccessManager.instance().get(QNetworkRequest(QUrl(path)))
+        if is_remote(path) and path not in QgsSettings().value(MODELS_KEY, [], list):
+            # A project from somebody else must not make this computer call a server.
+            self.model_asked.emit(path)
+            return
+        if path.lower().startswith("http://"):
+            self.message.emit(self.tr("Use a link that starts with https://."), True)
+            return
+        if path.lower().startswith("https://"):
+            query = QNetworkRequest(QUrl(path))
+            query.setAttribute(
+                QNetworkRequest.Attribute.RedirectPolicyAttribute,
+                QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy,
+            )
+            reply = QgsNetworkAccessManager.instance().get(query)
+            reply.downloadProgress.connect(
+                lambda got, _total: reply.abort() if got > models.MAX_BYTES else None
+            )
 
             def finish():
                 data, error = bytes(reply.readAll()), reply.error()
@@ -475,12 +521,10 @@ class Controller(QObject):
         def side_file(uri):
             # Only files next to the model, never a path that leads elsewhere.
             name = os.path.basename(QUrl.fromPercentEncoding(uri.encode("utf-8")))
-            with open(os.path.join(folder, name), "rb") as file:
-                return file.read()
+            return read_model(os.path.join(folder, name))
 
         try:
-            with open(path, "rb") as file:
-                data = file.read()
+            data = read_model(path)
         except OSError:
             self.message.emit(
                 self.tr("The model file cannot be opened. The drone is shown instead."), True

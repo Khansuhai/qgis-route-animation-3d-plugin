@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The 2D picture: trail and marker painted over a north-up or turned map."""
 
 import math

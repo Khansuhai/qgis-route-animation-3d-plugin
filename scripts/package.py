@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Write dist/route_animation_3d.zip, ready for "Install from ZIP" and plugins.qgis.org."""
 
 import pathlib

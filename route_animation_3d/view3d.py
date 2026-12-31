@@ -1,8 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The live 3D window: QGIS's own 3D view, with the aircraft and camera moved every tick.
 
 Rebuilding a layer for every frame would flicker. The meshes are loaded once
 instead, and the transform of each mesh in the scene is set to where it belongs.
 """
+
+import time
 
 import numpy as np
 from qgis.core import QgsProject, QgsRectangle
@@ -18,6 +22,7 @@ NAME = "Route Animation 3D"
 # Tiny triangles this far down and up keep QGIS from hiding a mesh that has moved away
 # from the place where it was loaded.
 REACH_DOWN, REACH_UP = -12000.0, 60000.0
+KEEP_SECONDS = 60  # how long a replaced layer is kept
 
 
 class _Item:
@@ -122,9 +127,15 @@ class View3D(QObject):
         self.canvas = None
         QgsProject.instance().aboutToBeCleared.disconnect(self._project_closing)
         # QGIS takes the scene apart later, so the layers have to outlive this call.
-        self._old = [item.layer for item in self.items]
+        self._retire()
         self.items, self._look = [], None
         self.closed.emit()
+
+    def _retire(self):
+        """Keep replaced layers for a while: QGIS may still be loading them and cannot be asked."""
+        now = time.monotonic()
+        self._old = [old for old in self._old if now - old[0] < KEEP_SECONDS]
+        self._old.append((now, [item.layer for item in self.items]))
 
     # -- building -----------------------------------------------------------------
 
@@ -158,8 +169,7 @@ class View3D(QObject):
             look = ("route", "#ffffff", 2)
             items.append(_Item(self._line_layer(points[::-1], *look), "route"))
             items.append(_Item(self._line_layer(step, *look, bits), "lead"))
-        # The old layers must live until the scene has let go of them.
-        self._old = [item.layer for item in self.items]
+        self._retire()
         self.items = items
         self._add_layers()
 
