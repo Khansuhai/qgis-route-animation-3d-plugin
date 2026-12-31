@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Suhail Khan and Tooba Iftikhar
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Records one pass of the route, one picture at a time, so the video is always smooth."""
 

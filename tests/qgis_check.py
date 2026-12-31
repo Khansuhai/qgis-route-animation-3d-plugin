@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Suhail Khan and Tooba Iftikhar
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Runs the plugin in a real QGIS on a made-up valley: qgis --code tests/qgis_check.py
 

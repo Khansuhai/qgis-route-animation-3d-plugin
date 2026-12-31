@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Suhail Khan and Tooba Iftikhar
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Keeps the route, the settings, the clock and the views together. Has no widgets."""
 

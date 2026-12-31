@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Suhail Khan and Tooba Iftikhar
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The route as it is flown: rounded, with a height at every point."""
 

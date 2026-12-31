@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Suhail Khan and Tooba Iftikhar
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Clicks on the map become the points of a flight plan."""
 

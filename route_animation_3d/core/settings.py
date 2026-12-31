@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Suhail Khan and Tooba Iftikhar
 # SPDX-FileCopyrightText: 2026 Qiusheng Wu (parts from GeoLibre, MIT License)
 # SPDX-License-Identifier: GPL-2.0-or-later AND MIT
 """Everything the panel can change, with its limits. Saved in the QGIS project."""

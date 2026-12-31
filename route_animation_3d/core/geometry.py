@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Suhail Khan
+# SPDX-FileCopyrightText: 2026 Suhail Khan and Tooba Iftikhar
 # SPDX-FileCopyrightText: 2026 Qiusheng Wu (parts from GeoLibre, MIT License)
 # SPDX-License-Identifier: GPL-2.0-or-later AND MIT
 """Geometry along a polyline of (lng, lat) points.

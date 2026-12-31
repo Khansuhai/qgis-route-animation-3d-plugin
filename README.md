@@ -109,11 +109,12 @@ qgis --code tests/qgis_check.py
 
 - Suhail Khan, main author and contact: ksuhail55555@gmail.com
 - Tooba Iftikhar: toobaiftikhar383@gmail.com
+- Anurag Sharma
 
 ## Licence and thanks
 
-Copyright (C) 2026 Suhail Khan. The plugin is free software under the GNU General Public License,
-version 2 or later, the licence QGIS itself uses. You may use, change and share it. If you share it,
+Copyright (C) 2026 Suhail Khan and Tooba Iftikhar. The plugin is free software under the GNU General
+Public License, version 2 or later, the licence QGIS itself uses. You may use, change and share it. If you share it,
 changed or not, keep the copyright and credits and use the same licence. The full text is in
 [LICENSE](LICENSE).
 
