@@ -5,6 +5,7 @@
 import json
 
 from qgis.core import (
+    Qgis,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsCsException,
@@ -18,13 +19,14 @@ from qgis.core import (
     QgsVectorLayer,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QByteArray, QMetaType, QUrl
+from qgis.PyQt.QtCore import QByteArray, QMetaType, QUrl, QVariant
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
 from .core.track import nearest_distance
 from .overlays import Place
 
-TEXT = QMetaType.Type.QString
+# PyQGIS takes the new names of field types since 3.38.
+TEXT = QMetaType.Type.QString if Qgis.versionInt() >= 33800 else QVariant.String
 OVERPASS = "https://overpass-api.de/api/interpreter"
 MAX_PLACES = 2000
 LAYER_NAME = "Places along the route"

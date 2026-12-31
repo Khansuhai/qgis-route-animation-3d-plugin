@@ -161,7 +161,9 @@ def _add(tiles, login=""):
         layer = QgsRasterLayer(source, tile.name, "wms")
         if not layer.isValid():
             raise BasemapError("QGIS could not open " + tile.name)
-        layer.serverProperties().setAttribution(tile.credit)
+        # QGIS 3.38 moved the credit of a layer to its server properties.
+        home = layer.serverProperties()
+        (home if hasattr(home, "setAttribution") else layer).setAttribution(tile.credit)
         layer.setCustomProperty("route_animation_3d/credit", tile.credit)
         project.addMapLayer(layer, False)
         root.addLayer(layer)
@@ -222,7 +224,8 @@ def credits(layers):
     for layer in layers:
         credit = layer.customProperty("route_animation_3d/credit") or ""
         if not credit and isinstance(layer, QgsRasterLayer):
-            credit = layer.serverProperties().attribution()
+            home = layer.serverProperties()
+            credit = (home if hasattr(home, "attribution") else layer).attribution()
             if not credit:
                 credit = "; ".join(layer.metadata().rights())
             if not credit and "tile.openstreetmap.org" in layer.source():

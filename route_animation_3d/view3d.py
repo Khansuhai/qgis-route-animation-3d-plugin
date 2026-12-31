@@ -15,7 +15,7 @@ from qgis.PyQt.QtCore import QEvent, QObject, QTimer, pyqtSignal
 from qgis.PyQt.QtGui import QMatrix4x4
 from qgis.PyQt.QtWidgets import QApplication, QDialog, QDockWidget
 
-from . import scene
+from . import old3d, scene
 from .core import camera
 
 NAME = "Route Animation 3D"
@@ -301,17 +301,20 @@ class View3D(QObject):
         if item.pieces and not any(sip.isdeleted(piece[0]) for piece in item.pieces):
             return
         item.pieces = []
-        for thing in item.entity.findChildren(QObject):
-            if thing.metaObject().className() != "QgsGeoTransform":
+        inside = item.entity.findChildren(QObject)
+        meshes = [
+            x for x in inside if x.metaObject().className() == "Qt3DRender::QGeometryRenderer"
+        ]
+        for thing in inside:
+            if thing.metaObject().className() != old3d.TRANSFORM:
                 continue
-            mesh = next(
-                (
-                    s
-                    for s in thing.parent().children()
-                    if s.metaObject().className() == "Qt3DRender::QGeometryRenderer"
-                ),
-                None,
-            )
+            if old3d.Y_UP:
+                # The layer has one transform for everything in it.
+                if thing.parent() is not item.entity or not meshes:
+                    continue
+                mesh = meshes[0]
+            else:
+                mesh = next((m for m in meshes if m.parent() is thing.parent()), None)
             matrix = thing.property("matrix")
             shift = np.array([matrix.column(3).x(), matrix.column(3).y(), matrix.column(3).z()])
             instances = mesh.property("instanceCount") if mesh is not None else 0
@@ -323,7 +326,8 @@ class View3D(QObject):
             if sip.isdeleted(transform):
                 continue
             linear = matrix[:3, :3] if visible else matrix[:3, :3] * 1e-9
-            shift = matrix[:3, 3] - origin + linear @ offset
+            shift = old3d.AXES @ (matrix[:3, 3] - origin + linear @ offset)
+            linear = old3d.AXES @ linear @ old3d.AXES.T
             values = [
                 *linear[0], shift[0],
                 *linear[1], shift[1],

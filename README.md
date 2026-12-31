@@ -4,7 +4,8 @@ Fly a plane, helicopter or drone along any line over 3D terrain, and save it as 
 
 ![A plane follows the Hunza valley](docs/hunza.jpg)
 
-Works in QGIS 3.44 and in QGIS 4, on Windows, Linux and macOS.
+Works in QGIS 3.34 to 4.x, on Windows, Linux and macOS. The live 3D window needs QGIS 3.36 or newer;
+in 3.34 you can play on the map and save 3D videos.
 
 ## Quick start
 

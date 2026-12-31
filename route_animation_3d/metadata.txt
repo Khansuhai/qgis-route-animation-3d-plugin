@@ -1,6 +1,6 @@
 [general]
 name=Route Animation 3D
-qgisMinimumVersion=3.44
+qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 supportsQt6=yes
 description=Fly a plane, helicopter or drone along any line over 3D terrain, and save it as a video for a talk or a reel.
@@ -15,8 +15,9 @@ about=Fly along a line layer, a GPX track or a flight you plan with a few clicks
 	ONLINE SERVICES: terrain heights come from the public AWS Terrain Tiles unless you choose your own elevation layer. Place names come from the Overpass service of OpenStreetMap, only when you press the button, which sends it the area of the route. Google and Esri satellite maps need your own key. The Google map is for viewing only, because Google does not allow it in videos like these; the plugin will not record it.
 	
 	The route engine and the three aircraft are ported from the Route Animation tool of GeoLibre by Qiusheng Wu (MIT License, https://github.com/opengeos/GeoLibre). This plugin is not affiliated with GeoLibre.
-version=0.1.1
+version=0.2.0
 changelog=
+	0.2.0 Works from QGIS 3.34 on. The live 3D window needs QGIS 3.36; saving 3D videos works in all.
 	0.1.1 Security: map keys go to the encrypted password store of QGIS and no longer into projects; a project cannot load a model from a server without asking; damaged or huge models are refused. Fixes a crash of QGIS 4 when the 3D view is rebuilt quickly.
 	0.1.0 First version.
 author=Suhail Khan

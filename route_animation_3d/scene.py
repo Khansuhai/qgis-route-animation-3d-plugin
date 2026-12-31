@@ -9,11 +9,8 @@ from qgis._3d import (
     Qgs3DMapSettings,
     Qgs3DTypes,
     QgsCameraPose,
-    QgsDemTerrainSettings,
     QgsDirectionalLightSettings,
-    QgsFlatTerrainSettings,
     QgsLine3DSymbol,
-    QgsOnlineDemTerrainSettings,
     QgsPhongMaterialSettings,
     QgsPolygon3DSymbol,
     QgsRuleBased3DRenderer,
@@ -31,14 +28,13 @@ from qgis.core import (
     QgsPointXY,
     QgsProject,
     QgsRasterLayer,
-    QgsReadWriteContext,
     QgsRectangle,
     QgsVector3D,
     QgsVectorLayer,
 )
 from qgis.PyQt.QtGui import QColor
-from qgis.PyQt.QtXml import QDomDocument
 
+from . import old3d
 from .core import camera
 from .core.geometry import destination
 from .core.models import BODY, triangles_wkb
@@ -80,7 +76,7 @@ class Projection:
         """A camera pose for QGIS, whose headings run the other way round."""
         x, y, z = self.xyz((pose.lng, pose.lat), pose.altitude)
         out = QgsCameraPose()
-        out.setCenterPoint(QgsVector3D(x - origin.x(), y - origin.y(), z - origin.z()))
+        out.setCenterPoint(old3d.vector(x - origin.x(), y - origin.y(), z - origin.z()))
         out.setDistanceFromCenterPoint(camera.zoom_to_distance(pose.zoom, pose.lat) * self.unit)
         out.setPitchAngle(pose.pitch)
         out.setHeadingAngle(-(pose.bearing + self.north((pose.lng, pose.lat))))
@@ -133,6 +129,8 @@ def mesh_renderer(layer, model, color):
         shown = QColor(color if material.name == BODY else material.color)
         symbol = QgsPolygon3DSymbol()
         symbol.setMaterialSettings(_material(shown, material.opacity))
+        # Otherwise some versions add the height of the ground.
+        symbol.setAltitudeClamping(Qgis.AltitudeClamping.Absolute)
         symbol.setCullingMode(Qgs3DTypes.CullingMode.NoCulling)
         root.appendChild(QgsRuleBased3DRenderer.Rule(symbol, '"material"=%d' % i))
     renderer = QgsRuleBased3DRenderer(root)
@@ -223,24 +221,37 @@ def route_extent(track, projection):
     return box.buffered(margin)
 
 
-def terrain_settings(settings, projection):
-    if settings["terrain"] == "online":
-        out = QgsOnlineDemTerrainSettings()
-    elif settings["terrain"] == "layer":
+def set_terrain(target, settings, projection):
+    kind, layer = settings["terrain"], None
+    if kind == "layer":
         layer = QgsProject.instance().mapLayer(settings["terrain_layer"])
-        if isinstance(layer, QgsRasterLayer):
-            out = QgsDemTerrainSettings()
-            out.setLayer(layer)
-        else:
-            out = QgsFlatTerrainSettings()
+        kind = "dem" if isinstance(layer, QgsRasterLayer) else "flat"
+    # Tiles of different detail do not meet exactly; the skirt closes the gaps.
+    resolution, skirt = 32, 400 * projection.unit
+    if old3d.Y_UP:
+        old3d.set_terrain(
+            target, kind, layer.id() if layer else "", resolution, skirt, projection.up
+        )
+        return
+    # These classes came with QGIS 3.42.
+    from qgis._3d import (
+        QgsDemTerrainSettings,
+        QgsFlatTerrainSettings,
+        QgsOnlineDemTerrainSettings,
+    )
+
+    if kind == "online":
+        out = QgsOnlineDemTerrainSettings()
+    elif kind == "dem":
+        out = QgsDemTerrainSettings()
+        out.setLayer(layer)
     else:
         out = QgsFlatTerrainSettings()
     out.setVerticalScale(projection.up)
-    if not isinstance(out, QgsFlatTerrainSettings):
-        out.setResolution(32)
-        # Tiles of different detail do not meet exactly; the skirt closes the gaps.
-        out.setSkirtHeight(400 * projection.unit)
-    return out
+    if kind != "flat":
+        out.setResolution(resolution)
+        out.setSkirtHeight(skirt)
+    target.setTerrainSettings(out)
 
 
 def light_settings(sun, live=False):
@@ -248,12 +259,12 @@ def light_settings(sun, live=False):
     azimuth, altitude = sun or (225.0, 50.0)
     color, strength, sky, _ = sunlight(altitude)
     light = QgsDirectionalLightSettings()
-    light.setDirection(QgsVector3D(*light_direction(azimuth, altitude)))
+    light.setDirection(old3d.vector(*light_direction(azimuth, altitude)))
     light.setColor(QColor(*(int(c) for c in color)))
     light.setIntensity(strength)
     # The light of the sky, from above, so that slopes in the shade are dim but not black.
     fill = QgsDirectionalLightSettings()
-    fill.setDirection(QgsVector3D(0.05, 0.1, -1))
+    fill.setDirection(old3d.vector(0.05, 0.1, -1))
     fill.setColor(QColor(205, 222, 255))
     # Tuned so that flat ground at noon is about as bright as the map itself.
     sun_share, fill_share = (0.72, 0.25) if _gamma() else (0.55, 0.42)
@@ -278,7 +289,7 @@ def _sky_color(rgb):
 def apply_look(target, settings, projection, sun, live=False):
     """Terrain, light and lens, for a live scene or for new settings."""
     target.setFieldOfView(camera.FIELD_OF_VIEW)
-    target.setTerrainSettings(terrain_settings(settings, projection))
+    set_terrain(target, settings, projection)
     target.setTerrainShadingEnabled(sun is not None)
     material = QgsPhongMaterialSettings()
     material.setAmbient(QColor(0, 0, 0))
@@ -294,6 +305,8 @@ def export_settings(settings, track, projection, layers, sun):
     """New 3D settings for a picture that is not shown in a window."""
     project = QgsProject.instance()
     out = Qgs3DMapSettings()
+    if old3d.Y_UP:
+        old3d.prepare(out)
     out.setCrs(projection.crs)
     out.setTransformContext(project.transformContext())
     out.setPathResolver(project.pathResolver())
@@ -301,27 +314,26 @@ def export_settings(settings, track, projection, layers, sun):
     extent = route_extent(track, projection)
     out.setExtent(extent)
     middle = extent.center()
-    out.setOrigin(QgsVector3D(middle.x(), middle.y(), track.heights[0] * projection.up))
+    # Old scenes do not count the height of the origin for the terrain.
+    base = 0.0 if old3d.Y_UP else track.heights[0] * projection.up
+    out.setOrigin(QgsVector3D(middle.x(), middle.y(), base))
     apply_look(out, settings, projection, sun)
     if sun is not None and settings["shadows"]:
         reach = 4 * camera.zoom_to_distance(settings["follow_zoom"], track.at(0)[0][1])
         _enable_shadows(out, max(1500.0, min(12000.0, reach)) * projection.unit)
         out.setPathResolver(project.pathResolver())
         out.setMapThemeCollection(project.mapThemeCollection())
-        out.setTerrainSettings(terrain_settings(settings, projection))
+        set_terrain(out, settings, projection)
     out.setLayers(layers)
     return out
 
 
 def _enable_shadows(target, distance):
     # PyQGIS has no call for shadows, but they are part of the saved settings.
-    document = QDomDocument()
-    context = QgsReadWriteContext()
-    element = target.writeXml(document, context)
-    document.appendChild(element)
-    shadow = element.firstChildElement("shadow-rendering")
-    if shadow.isNull():
-        return
-    shadow.setAttribute("shadow-rendering-enabled", "1")
-    shadow.setAttribute("max-shadow-rendering-distance", str(int(distance)))
-    target.readXml(element, context)
+    def change(_document, element):
+        shadow = element.firstChildElement("shadow-rendering")
+        if not shadow.isNull():
+            shadow.setAttribute("shadow-rendering-enabled", "1")
+            shadow.setAttribute("max-shadow-rendering-distance", str(int(distance)))
+
+    old3d.change_saved(target, change)

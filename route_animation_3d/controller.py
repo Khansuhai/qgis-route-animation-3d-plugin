@@ -24,7 +24,7 @@ from qgis.PyQt.QtCore import QElapsedTimer, QObject, Qt, QTimer, QUrl, pyqtSigna
 from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
-from . import basemaps, canvas2d, encode, export, flat, overlays, places, scene
+from . import basemaps, canvas2d, encode, export, flat, old3d, overlays, places, scene
 from .core import flightplan, models, settings
 from .core.flight import Flight
 from .core.geometry import cumulative_distances
@@ -659,6 +659,15 @@ class Controller(QObject):
     def open_3d(self):
         if not self.track:
             self.message.emit(self.tr("Choose a route first."), True)
+            return
+        if not old3d.LIVE_3D:
+            self.message.emit(
+                self.tr(
+                    "Your QGIS cannot give a plugin a 3D window; QGIS 3.36 and newer can. "
+                    "Saving a 3D video works here too."
+                ),
+                True,
+            )
             return
         if not self.view3d.open():
             self.message.emit(self.tr("QGIS could not open a 3D view."), True)

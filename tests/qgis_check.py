@@ -20,6 +20,7 @@ from qgis.core import (
     QgsGeometry,
     QgsProject,
     QgsRasterLayer,
+    QgsRectangle,
     QgsSettings,
     QgsVectorLayer,
 )
@@ -111,6 +112,7 @@ def scene_ready(controller):
 
 def main():
     from route_animation_3d import basemaps, classFactory
+    from route_animation_3d.old3d import LIVE_3D
 
     dem = valley()
     plugin = classFactory(iface)
@@ -131,7 +133,9 @@ def main():
     panel.open_gpx_file(path)
     check("GPX track with heights", until(lambda: c.track) and max(c.track.heights) == 3000)
 
-    # Flight plan
+    # Flight plan, well inside the test valley
+    canvas.setExtent(QgsRectangle(75.1, 36.2, 75.2, 36.3))
+    wait(800)
     panel.plan_button.click()
     middle = canvas.viewport().rect().center()
     for dx, dy in ((-120, 60), (0, 0), (110, -40)):
@@ -148,7 +152,9 @@ def main():
     wait(400)
     check("the plan is the route", c.is_plan(c.route_layer()) and bool(c.track))
     line = QgsGeometry(next(c.route_layer().getFeatures()).geometry())
-    check("the plan has heights", min(v.z() for v in line.vertices()) > 900)
+    heights = [v.z() for v in line.vertices()]
+    check("the plan has heights", min(heights) > 900)
+    print("heights of the plan:", round(min(heights)), "to", round(max(heights)), flush=True)
 
     # Play on the map
     c.play()
@@ -191,6 +197,8 @@ def main():
     check("a model you allowed is not asked again", len(asked) == 2)
     c.set(aircraft="plane", model_path="", layer_id=c.settings["layer_id"])
     manager = QgsApplication.authManager()
+    # Otherwise QGIS would put this password over yours in the password store of the system.
+    manager.setPasswordHelperEnabled(False)
     manager.setMasterPassword("test", True)
     added, refused = [], []
     basemaps.add_basemap("esri", "SECRET", added.extend, refused.append)
@@ -214,6 +222,10 @@ def main():
         ("the window's own button", lambda: windows_3d()[0].close()),
         ("a new project", QgsProject.instance().clear),
     )
+    if not LIVE_3D:
+        closers = ()
+        c.open_3d()
+        check("no 3D window before QGIS 3.36, only a message", not c.view3d.is_open)
     for how, close in closers:
         c.open_3d()
         check("3D view opens", c.view3d.is_open and scene_ready(c))
@@ -228,6 +240,7 @@ def main():
         check("3D view closes with " + how, not c.view3d.is_open and not windows_3d())
     QgsProject.instance().read(file)
     check("the project opens again", until(lambda: c.track))
+    wait(400)  # the flight plan is drawn a moment later
 
     # Files, from a line of one kilometre
     short = QgsVectorLayer("LineString?crs=EPSG:32643", "short", "memory")
@@ -236,7 +249,7 @@ def main():
     short.dataProvider().addFeatures([feature])
     QgsProject.instance().addMapLayer(short)
     c.set(layer_id=short.id())
-    wait(400)
+    until(lambda: c.track and c.track.level, 5)
     check("a line without heights lies on the ground", bool(c.track) and c.track.level)
     ended = []
     c.export_ended.connect(lambda path, problem: ended.append((path, problem)))
