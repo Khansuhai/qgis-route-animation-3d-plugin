@@ -1,0 +1,33 @@
+[general]
+name=Route Animation 3D
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+supportsQt6=yes
+description=Fly a plane, helicopter or drone along any line over 3D terrain, and save it as a video for a talk or a reel.
+about=Fly along a line layer, a GPX track or a flight you plan with a few clicks. The marker is a 3D plane, helicopter or drone with turning rotors, your own glTF model, an arrow or a point. It plays on the flat map and in the 3D view of QGIS itself, with eight camera views: chase, bird's eye, left, right, front, orbit, sweep and pilot. The camera rises by itself when a mountain is in the way.
+	
+	Extras for the picture: a height profile, place names that come up as you pass, sunlight and shadows by time of day, a title and the map credits. Save as MP4, AVI, PNG pictures or a PowerPoint slide with the video in it, in widescreen, vertical (Reels and Shorts), portrait or square, from 180p to 4K.
+	
+	How it differs from similar plugins: MapReel, QuickMapCine and Animation Workbench move the camera over the flat 2D map, and Route Tracker moves a marker on it. This plugin flies 3D aircraft at real heights through the QGIS 3D view, with a flight planner.
+	
+	EXTERNAL PROGRAM: MP4 needs FFmpeg (https://ffmpeg.org), which is not included. The plugin finds it if you have it, or you point to it in the panel. AVI, PNG and PowerPoint work without it.
+	
+	ONLINE SERVICES: terrain heights come from the public AWS Terrain Tiles unless you choose your own elevation layer. Place names come from the Overpass service of OpenStreetMap, only when you press the button, which sends it the area of the route. Google and Esri satellite maps need your own key. The Google map is for viewing only, because Google does not allow it in videos like these; the plugin will not record it.
+	
+	The route engine and the three aircraft are ported from the Route Animation tool of GeoLibre by Qiusheng Wu (MIT License, https://github.com/opengeos/GeoLibre). This plugin is not affiliated with GeoLibre.
+version=0.2.0
+changelog=
+	0.2.0 Works from QGIS 3.34 on. The live 3D window needs QGIS 3.36; saving 3D videos works in all. Fixes background maps that stayed empty in QGIS 3, heights and ground that did not fit together in Web Mercator projects, and crashes while online terrain loads or when a project opens while the 3D view is open. Finds an FFmpeg that WinGet installed.
+	0.1.1 Security: map keys go to the encrypted password store of QGIS and no longer into projects; a project cannot load a model from a server without asking; damaged or huge models are refused. Fixes a crash of QGIS 4 when the 3D view is rebuilt quickly.
+	0.1.0 First version.
+author=Suhail Khan
+email=Khansuhai@users.noreply.github.com
+homepage=https://github.com/Khansuhai/qgis-route-animation-3d-plugin
+repository=https://github.com/Khansuhai/qgis-route-animation-3d-plugin
+tracker=https://github.com/Khansuhai/qgis-route-animation-3d-plugin/issues
+tags=animation,3d,video,flight,route,gpx,drone,terrain,vector,mp4
+category=Vector
+icon=icons/icon.svg
+experimental=True
+deprecated=False
+hasProcessingProvider=no
