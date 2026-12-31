@@ -25,20 +25,40 @@ def _format_distance(meters):
     return "%.0f m" % meters if meters < 1000 else "%.1f km" % (meters / 1000)
 
 
-def _elided_plate(painter, text, font, x, y, max_width, align_right=False, plate=PLATE):
+def _elided_plate(painter, text, font, x, y, max_width, plate=PLATE):
     """Text on a rounded plate with its top at y. Returns the height of the plate."""
     metrics = QFontMetricsF(font)
     pad = metrics.height() * 0.35
     text = metrics.elidedText(text, Qt.TextElideMode.ElideRight, max_width - 2 * pad)
     width = metrics.horizontalAdvance(text) + 2 * pad
     height = metrics.height() + pad
-    box = QRectF(x - width if align_right else x, y, width, height)
+    box = QRectF(x, y, width, height)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(plate)
     painter.drawRoundedRect(box, pad * 0.7, pad * 0.7)
     painter.setPen(INK)
     painter.setFont(font)
     painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
+    return height
+
+
+def _credit_plate(painter, text, font, right, bottom, max_width):
+    """The whole credit, on as many lines as it needs. Returns the height of the plate."""
+    metrics = QFontMetricsF(font)
+    pad = metrics.height() * 0.35
+    # Two kinds of flags that Qt 5 and Qt 6 only join as numbers.
+    both = Qt.AlignmentFlag.AlignRight, Qt.TextFlag.TextWordWrap
+    flags = sum(int(getattr(flag, "value", flag)) for flag in both)
+    room = QRectF(0, 0, max_width - 2 * pad, 100000)
+    words = metrics.boundingRect(room, flags, text)
+    width, height = words.width() + 2 * pad + 1, words.height() + pad
+    box = QRectF(right - width, bottom - height, width, height)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(PLATE)
+    painter.drawRoundedRect(box, pad * 0.7, pad * 0.7)
+    painter.setPen(INK)
+    painter.setFont(font)
+    painter.drawText(box.adjusted(pad, pad / 2, -pad, -pad / 2), flags, text)
     return height
 
 
@@ -182,9 +202,7 @@ def draw(painter, width, height, flight, state, project, profile=None, places=()
     bottom = height - margin
     if credit:
         font = _font(max(9.0, size * 0.018))
-        tall_by = QFontMetricsF(font).height() * 1.35
-        bottom -= tall_by
-        _elided_plate(painter, credit, font, width - margin, bottom, width - 2 * margin, True)
+        bottom -= _credit_plate(painter, credit, font, width - margin, bottom, width - 2 * margin)
     if profile is not None:
         box_height = size * 0.16
         low = height * 0.8 if tall else bottom - margin * 0.5

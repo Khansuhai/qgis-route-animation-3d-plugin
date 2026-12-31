@@ -354,6 +354,7 @@ def main():
     wait(300)
     check("a background map is drawn", is_map(canvas.grab().toImage()) > 0.8)
     panel.open_gpx_file(path)
+    wait(600)
     check("the project keeps its metres", QgsProject.instance().crs().authid() == "EPSG:3857")
     c.set(terrain="online", height_mode="ground", above_ground=800.0, color="#00ff00")
     c.set(view="left", profile=False, sun=False, exaggeration=1.0, aircraft="plane")

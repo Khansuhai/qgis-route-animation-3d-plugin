@@ -15,7 +15,7 @@ from qgis.gui import (
     QgsFieldComboBox,
     QgsMapLayerComboBox,
 )
-from qgis.PyQt.QtCore import QDate, Qt, QTime, QUrl
+from qgis.PyQt.QtCore import QDate, Qt, QTime, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QPainter
 from qgis.PyQt.QtWidgets import (
     QCheckBox,
@@ -861,7 +861,8 @@ class Panel(QgsDockWidget):
         project.addMapLayer(layer)
         # A first layer brings its degrees to the project, and QGIS has no 3D in degrees.
         if crs.isValid() and not crs.isGeographic():
-            project.setCrs(crs)
+            # QGIS does that a moment after the layer came.
+            QTimer.singleShot(300, lambda: project.crs().isGeographic() and project.setCrs(crs))
         self.controller.set(layer_id=layer.id(), height_mode="auto")
         self.controller._load_route()
         self.controller.zoom_to_route()

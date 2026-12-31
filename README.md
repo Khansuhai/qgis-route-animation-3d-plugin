@@ -37,7 +37,8 @@ it to Web Mercator.
   Windows is `winget install ffmpeg`. The plugin finds it, or you choose `ffmpeg.exe` in the panel.
   AVI and PNG need nothing. A PowerPoint slide made without FFmpeg holds an AVI video, which only
   PowerPoint for Windows plays.
-- **Saving takes longer than watching.** Each picture waits until the terrain is sharp. The panel
+- **Saving takes longer than watching.** A 3D video of 37 seconds in 720p took 7 to 13 minutes
+  on a laptop. Each picture waits until the terrain is sharp. The panel
   shows the time left.
 - **Shadows are only in the saved video.** QGIS gives plugins no way to turn them on in its window.
 

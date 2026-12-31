@@ -44,6 +44,8 @@ from .ground import TILE_URL
 
 DEFAULT_SKY = (168, 205, 240)
 TERRAIN_ZOOM = 14  # the finest tiles, with pixels of about 8 m
+# Points along the side of a piece of terrain. With 32, pieces of different detail met in steps.
+TERRAIN_GRID = 64
 VIEW_MARGIN_M = 25000.0  # land shown around the route
 
 
@@ -257,7 +259,7 @@ def set_terrain(target, settings, projection):
         layer = QgsProject.instance().mapLayer(settings["terrain_layer"])
         kind = "dem" if isinstance(layer, QgsRasterLayer) else "flat"
     # Tiles of different detail do not meet exactly; the skirt closes the gaps.
-    resolution, skirt = 32, 400 * projection.unit
+    resolution, skirt = TERRAIN_GRID, 400 * projection.unit
     if old3d.Y_UP:
         old3d.set_terrain(target, kind, layer, project, resolution, skirt, projection.up)
         return
