@@ -1,11 +1,21 @@
 # Route Animation 3D for QGIS
 
+![QGIS 3.34 to 4.x](https://img.shields.io/badge/QGIS-3.34%20to%204.x-589632) ![Licence GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)
+
 Fly a plane, helicopter or drone along any line over 3D terrain, and save it as a video.
 
 ![A plane follows the Hunza valley](docs/hunza.jpg)
 
 Works in QGIS 3.34 to 4.x, on Windows, Linux and macOS. The live 3D window needs QGIS 3.36 or newer;
 in 3.34 you can play on the map and save 3D videos.
+
+## Install
+
+1. Download `route_animation_3d.zip` from the [releases](https://github.com/Khansuhai/qgis-route-animation-3d-plugin/releases).
+2. In QGIS, open **Plugins > Manage and Install Plugins… > Install from ZIP**, choose the file and
+   press **Install Plugin**.
+
+The green **Code > Download ZIP** button of GitHub gives the source code, which QGIS cannot install.
 
 ## Quick start
 
@@ -38,8 +48,7 @@ it to Web Mercator.
   AVI and PNG need nothing. A PowerPoint slide made without FFmpeg holds an AVI video, which only
   PowerPoint for Windows plays.
 - **Saving takes longer than watching.** A 3D video of 37 seconds in 720p took 7 to 13 minutes
-  on a laptop. Each picture waits until the terrain is sharp. The panel
-  shows the time left.
+  on a laptop. Each picture waits until the terrain is sharp. The panel shows the time left.
 - **Shadows are only in the saved video.** QGIS gives plugins no way to turn them on in its window.
 
 ## Background maps
@@ -63,7 +72,8 @@ Your keys are kept in the encrypted password store of QGIS and are not written i
 - Models are read as plain data with limits on size. Nothing in a file is ever run.
 - FFmpeg is started directly, without a command shell, and never from the current folder.
 
-Found a problem? Please open an issue.
+Found a problem? Please [open an issue](https://github.com/Khansuhai/qgis-route-animation-3d-plugin/issues). What changed in each version is in the
+[changelog](CHANGELOG.md).
 
 ## Development
 
@@ -73,6 +83,13 @@ pytest tests
 ruff check .
 python scripts/package.py     # writes dist/route_animation_3d.zip
 ```
+
+| Folder | What is in it |
+| --- | --- |
+| `route_animation_3d` | the plugin, as QGIS installs it, with its `metadata.txt` |
+| `tests` | the tests |
+| `scripts` | builds the zip |
+| `docs` | the comparison with GeoLibre, and pictures |
 
 `route_animation_3d/core` has no QGIS in it, so its tests run anywhere. `tests/qgis_check.py` runs the
 whole plugin inside a real QGIS:
