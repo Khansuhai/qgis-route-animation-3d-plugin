@@ -98,6 +98,11 @@ whole plugin inside a real QGIS:
 qgis --code tests/qgis_check.py
 ```
 
+## Authors
+
+- **Suhail Khan**, main author and contact: ksuhail55555@gmail.com
+- **Tooba Iftikhar**: toobaiftikhar383@gmail.com
+
 ## Licence and thanks
 
 Copyright (C) 2026 Suhail Khan. GNU General Public License, version 2 or later. See
