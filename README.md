@@ -11,7 +11,7 @@ in 3.34 you can play on the map and save 3D videos.
 
 ## Install
 
-1. Download `route_animation_3d.zip` from the [releases](https://github.com/Khansuhai/qgis-route-animation-3d-plugin/releases).
+1. Download the `route_animation_3d` zip from the [releases](https://github.com/Khansuhai/qgis-route-animation-3d-plugin/releases).
 2. In QGIS, open **Plugins > Manage and Install Plugins… > Install from ZIP**, choose the file and
    press **Install Plugin**.
 
